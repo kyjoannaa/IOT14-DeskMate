@@ -51,6 +51,7 @@ Callback timer hanya mengirim event ke queue dan never blocks.
 - `statsMutex` melindungi statistik harian.
 - Satu task hanya memegang satu mutex pada satu waktu.
 ### Mesin status Pomodoro
+
 ```mermaid
 stateDiagram-v2
     [*] --> IDLE

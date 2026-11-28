@@ -15,8 +15,8 @@ _**Deskmate**_ adalah teman belajar berbasis ESP32 dan FreeRTOS yang membantu ma
 - Timer Pomodoro otomatis: 25 menit fokus, 5 menit istirahat pendek, dan 15 menit istirahat panjang setelah 4 sesi fokus.
 - Jeda otomatis saat pengguna tidak terdeteksi selama 60 detik. Timer lanjut otomatis saat pengguna kembali.
 - Jeda manual dengan tombol. Jeda manual tidak lanjut otomatis.
-- Layar OLED menampilkan timer dan status diri sendiri serta Deskmate lain dalam room yang sama.
-- Nama disimpan di NVS, ditambah 4 karakter terakhir MAC address, misalnya `Budi#A3F1`.
+- Layar OLED menampilkan timer, sesi, dan status diri sendiri serta Deskmate lain dalam room yang sama.
+- Nama disimpan di NVS, ditambah 4 karakter terakhir MAC address setelah tagar
 - Room sebagai kelompok belajar. Pindah room dilakukan dengan tombol fisik.
 - Mesh tanpa router. Hanya root yang terhubung ke hotspot atau router untuk MQTT.
 - Event belajar dikirim ke MQTT dan ditampilkan di dashboard Node-RED.

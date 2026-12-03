@@ -13,15 +13,18 @@
 !.env.example
 !.env.*.example
 include/net_config.h
+include/unified_secrets.h
 **/secrets.h
 **/credentials.h
 **/*_secrets.*
+!**/*_secrets.example.*
 **/*_credentials.*
 
 # Local test output and logs
 coverage/
 test-results/
 *.log
+BUG_CORRECTION.md
 
 # Local development and operating system files
 .venv/

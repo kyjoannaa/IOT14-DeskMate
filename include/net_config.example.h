@@ -1,6 +1,7 @@
 #pragma once
 #include <stdint.h>
 #include <cstdlib>
+#include "unified_config.h"
 
 enum class NodeRole : uint8_t{
     Buddy = 0,
@@ -18,23 +19,23 @@ inline constexpr NodeRole kNodeRole = NodeRole::Buddy;
 #endif
 
 namespace NetCfg{
-    inline constexpr const char* kMeshPrefix = "DeskmateMesh";
-    inline constexpr uint8_t kMeshChannel = 1;
-    inline constexpr const char* kMeshPassword = "SET_MESH_PASSWORD";
-    inline constexpr uint16_t kMeshPort = 5555;
+    inline constexpr const char* kMeshPrefix = UNIFIED_MESH_PREFIX;
+    inline constexpr uint8_t kMeshChannel = UNIFIED_MESH_CHANNEL;
+    inline constexpr const char* kMeshPassword = UNIFIED_MESH_PASSWORD;
+    inline constexpr uint16_t kMeshPort = UNIFIED_MESH_PORT;
 
-    inline constexpr const char* kWifiSsid = "SET_WIFI_SSID";
-    inline constexpr const char* kWifiPass = "SET_WIFI_PASSWORD";
+    inline constexpr const char* kWifiSsid = UNIFIED_WIFI_SSID;
+    inline constexpr const char* kWifiPass = UNIFIED_WIFI_PASS;
 
-    inline constexpr const char* kMqttHost = "SET_MQTT_HOST";
-    inline constexpr uint16_t kMqttPort = 1883;
-    inline constexpr const char* kMqttUser = "SET_MQTT_USER";
-    inline constexpr const char* kMqttPass = "SET_MQTT_PASSWORD";
+    inline constexpr const char* kMqttHost = UNIFIED_MQTT_HOST;
+    inline constexpr uint16_t kMqttPort = UNIFIED_MQTT_PORT;
+    inline constexpr const char* kMqttUser = UNIFIED_MQTT_USER;
+    inline constexpr const char* kMqttPass = UNIFIED_MQTT_PASS;
 
-    inline constexpr const char* kTopicCmdSub = "deskmate/cmd";
+    inline constexpr const char* kTopicCmdSub = UNIFIED_TOPIC_CMD_SUB;
 
-    inline constexpr uint32_t kSweepIntervalMs = 5000;
-    inline constexpr uint32_t kPeerTimeoutMs = 15000;
-    inline constexpr uint32_t kMqttRetryMs = 3000;
-    inline constexpr size_t kRingBufferCap = 32;
+    inline constexpr uint32_t kSweepIntervalMs = UNIFIED_SWEEP_INTERVAL_MS;
+    inline constexpr uint32_t kPeerTimeoutMs = UNIFIED_PEER_TIMEOUT_MS;
+    inline constexpr uint32_t kMqttRetryMs = UNIFIED_MQTT_RETRY_MS;
+    inline constexpr size_t kRingBufferCap = UNIFIED_RING_BUFFER_CAP;
 }

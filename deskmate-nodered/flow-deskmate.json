@@ -1,0 +1,505 @@
+[
+    {
+        "id": "2c0e723082a75e1c",
+        "type": "tab",
+        "label": "DeskMate",
+        "disabled": false,
+        "info": "",
+        "env": []
+    },
+    {
+        "id": "199b26f854caef4a",
+        "type": "mqtt in",
+        "z": "2c0e723082a75e1c",
+        "name": "",
+        "topic": "deskmate/#",
+        "qos": "2",
+        "datatype": "json",
+        "broker": "527d346c6388bc6d",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 250,
+        "y": 340,
+        "wires": [
+            [
+                "9ae09cfd2cbf1d6c"
+            ]
+        ]
+    },
+    {
+        "id": "9ae09cfd2cbf1d6c",
+        "type": "function",
+        "z": "2c0e723082a75e1c",
+        "name": "function 1",
+        "func": "const parts = msg.topic.split('/');\nmsg.timestamp = new Date().toLocaleTimeString('id-ID', { hour12: false });\n\n// 1. Root LWT offline cascade (Prevents Buddy ghost states)\nif (msg.topic === \"deskmate/system/root/status\" && msg.payload.online === false) {\n    const peers = flow.get(\"peers\") || {};\n    for (const id in peers) {\n        peers[id].online = false;\n        peers[id].state = \"OFFLINE (ROOT LOST)\";\n    }\n    flow.set(\"peers\", peers);\n    return [null, { payload: Object.values(peers) }, { payload: \"⚠️ Root gateway disconnected! All Deskmate nodes marked offline.\" }];\n}\n\nconst room = parts[1];\nconst nodeId = parts[2];\nconst channel = parts[3];\n\n// 2. Status updates -> Update peer table in flow context\nif (channel === \"status\") {\n    const peers = flow.get(\"peers\") || {};\n    peers[nodeId] = {\n        id: nodeId,\n        room: room,\n        name: msg.payload.name || nodeId,\n        online: msg.payload.online,\n        state: msg.payload.state,\n        remaining: msg.payload.remaining_sec,\n        present: msg.payload.present,\n        updated: msg.timestamp\n    };\n    flow.set(\"peers\", peers);\n    return [null, { payload: Object.values(peers) }, null];\n}\n\n// 3. Events -> Route to analytics & Telegram filter\nif (channel === \"event\") {\n    msg.room = room;\n    msg.nodeId = nodeId;\n    return [msg, null, null];\n}",
+        "outputs": 3,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 500,
+        "y": 340,
+        "wires": [
+            [
+                "0ba60cc3a856065a"
+            ],
+            [
+                "686b162ba2cade98"
+            ],
+            []
+        ]
+    },
+    {
+        "id": "686b162ba2cade98",
+        "type": "ui-table",
+        "z": "2c0e723082a75e1c",
+        "group": "e6d213227a68f810",
+        "name": "",
+        "label": "",
+        "order": 1,
+        "width": 0,
+        "height": 0,
+        "maxrows": 0,
+        "passthru": false,
+        "autocols": true,
+        "showSearch": true,
+        "deselect": true,
+        "selectionType": "none",
+        "columns": [],
+        "mobileBreakpoint": "sm",
+        "mobileBreakpointType": "defaults",
+        "action": "append",
+        "className": "",
+        "x": 790,
+        "y": 340,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "0ba60cc3a856065a",
+        "type": "function",
+        "z": "2c0e723082a75e1c",
+        "name": "function 2",
+        "func": "if (msg.payload.type !== \"pomodoro_done\") return null;\nconst stats = flow.get(\"stats\") || {};\nconst user = msg.payload.name || msg.nodeId;\nstats[user] = (stats[user] || 0) + 1;\nflow.set(\"stats\", stats);\n\nmsg.payload = Object.entries(stats).map(([name, count]) => ({ user: name, sessions: count }));\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 800,
+        "y": 260,
+        "wires": [
+            [
+                "2fafcd53428eba8b"
+            ]
+        ]
+    },
+    {
+        "id": "2fafcd53428eba8b",
+        "type": "ui-chart",
+        "z": "2c0e723082a75e1c",
+        "group": "e6d213227a68f810",
+        "name": "",
+        "label": "chart",
+        "order": 2,
+        "chartType": "bar",
+        "category": "",
+        "categoryType": "none",
+        "xAxisLabel": "",
+        "xAxisProperty": "user",
+        "xAxisPropertyType": "property",
+        "xAxisType": "category",
+        "xAxisFormat": "",
+        "xAxisFormatType": "auto",
+        "xmin": "",
+        "xmax": "",
+        "yAxisLabel": "",
+        "yAxisProperty": "sessions",
+        "yAxisPropertyType": "property",
+        "ymin": "",
+        "ymax": "",
+        "bins": 10,
+        "action": "replace",
+        "stackSeries": false,
+        "pointShape": "circle",
+        "pointRadius": 4,
+        "showLegend": true,
+        "removeOlder": 1,
+        "removeOlderUnit": "3600",
+        "removeOlderPoints": "",
+        "colors": [
+            "#0095ff",
+            "#ff0000",
+            "#ff7f0e",
+            "#2ca02c",
+            "#a347e1",
+            "#d62728",
+            "#ff9896",
+            "#9467bd",
+            "#c5b0d5"
+        ],
+        "textColor": [
+            "#666666"
+        ],
+        "textColorDefault": true,
+        "gridColor": [
+            "#e5e5e5"
+        ],
+        "gridColorDefault": true,
+        "width": 6,
+        "height": 8,
+        "className": "",
+        "interpolation": "linear",
+        "x": 990,
+        "y": 260,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "6d48969c6e460a07",
+        "type": "ui-button",
+        "z": "2c0e723082a75e1c",
+        "group": "adbb4be0eff74043",
+        "name": "Resume",
+        "label": "Resume",
+        "order": 2,
+        "width": 0,
+        "height": 0,
+        "emulateClick": false,
+        "tooltip": "",
+        "color": "",
+        "bgcolor": "",
+        "className": "",
+        "icon": "",
+        "iconPosition": "left",
+        "payload": "",
+        "payloadType": "str",
+        "topic": "topic",
+        "topicType": "msg",
+        "buttonColor": "",
+        "textColor": "",
+        "iconColor": "",
+        "enableClick": true,
+        "enablePointerdown": false,
+        "pointerdownPayload": "",
+        "pointerdownPayloadType": "str",
+        "enablePointerup": false,
+        "pointerupPayload": "",
+        "pointerupPayloadType": "str",
+        "x": 620,
+        "y": 540,
+        "wires": [
+            [
+                "7464dddb180eb27b"
+            ]
+        ]
+    },
+    {
+        "id": "dbb19fdcef8e4612",
+        "type": "ui-button",
+        "z": "2c0e723082a75e1c",
+        "group": "adbb4be0eff74043",
+        "name": "Pause",
+        "label": "Pause",
+        "order": 3,
+        "width": 0,
+        "height": 0,
+        "emulateClick": false,
+        "tooltip": "",
+        "color": "",
+        "bgcolor": "",
+        "className": "",
+        "icon": "",
+        "iconPosition": "left",
+        "payload": "",
+        "payloadType": "str",
+        "topic": "topic",
+        "topicType": "msg",
+        "buttonColor": "",
+        "textColor": "",
+        "iconColor": "",
+        "enableClick": true,
+        "enablePointerdown": false,
+        "pointerdownPayload": "",
+        "pointerdownPayloadType": "str",
+        "enablePointerup": false,
+        "pointerupPayload": "",
+        "pointerupPayloadType": "str",
+        "x": 610,
+        "y": 500,
+        "wires": [
+            [
+                "7464dddb180eb27b"
+            ]
+        ]
+    },
+    {
+        "id": "012561e9fa9fd26b",
+        "type": "ui-button",
+        "z": "2c0e723082a75e1c",
+        "group": "adbb4be0eff74043",
+        "name": "Start",
+        "label": "Start",
+        "order": 4,
+        "width": 0,
+        "height": 0,
+        "emulateClick": false,
+        "tooltip": "",
+        "color": "",
+        "bgcolor": "",
+        "className": "",
+        "icon": "",
+        "iconPosition": "left",
+        "payload": "",
+        "payloadType": "str",
+        "topic": "topic",
+        "topicType": "msg",
+        "buttonColor": "",
+        "textColor": "",
+        "iconColor": "",
+        "enableClick": true,
+        "enablePointerdown": false,
+        "pointerdownPayload": "",
+        "pointerdownPayloadType": "str",
+        "enablePointerup": false,
+        "pointerupPayload": "",
+        "pointerupPayloadType": "str",
+        "x": 610,
+        "y": 460,
+        "wires": [
+            [
+                "7464dddb180eb27b"
+            ]
+        ]
+    },
+    {
+        "id": "3f901ca4241a78a1",
+        "type": "ui-button",
+        "z": "2c0e723082a75e1c",
+        "group": "adbb4be0eff74043",
+        "name": "Reset",
+        "label": "Reset",
+        "order": 1,
+        "width": 0,
+        "height": 0,
+        "emulateClick": false,
+        "tooltip": "",
+        "color": "",
+        "bgcolor": "",
+        "className": "",
+        "icon": "",
+        "iconPosition": "left",
+        "payload": "",
+        "payloadType": "str",
+        "topic": "topic",
+        "topicType": "msg",
+        "buttonColor": "",
+        "textColor": "",
+        "iconColor": "",
+        "enableClick": true,
+        "enablePointerdown": false,
+        "pointerdownPayload": "",
+        "pointerdownPayloadType": "str",
+        "enablePointerup": false,
+        "pointerupPayload": "",
+        "pointerupPayloadType": "str",
+        "x": 610,
+        "y": 580,
+        "wires": [
+            [
+                "7464dddb180eb27b"
+            ]
+        ]
+    },
+    {
+        "id": "7464dddb180eb27b",
+        "type": "function",
+        "z": "2c0e723082a75e1c",
+        "name": "function 3",
+        "func": "const peers = Object.values(flow.get(\"peers\") || {});\nconst target = peers[0] || { room: \"room-1\", id: \"1001\" };\n\nmsg.topic = `deskmate/${target.room}/${target.id}/cmd`;\nmsg.payload = { cmd: msg.payload, arg: \"\" };\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 900,
+        "y": 520,
+        "wires": [
+            [
+                "38c1383370b2724c"
+            ]
+        ]
+    },
+    {
+        "id": "38c1383370b2724c",
+        "type": "mqtt out",
+        "z": "2c0e723082a75e1c",
+        "name": "",
+        "topic": "",
+        "qos": "",
+        "retain": "",
+        "respTopic": "",
+        "contentType": "",
+        "userProps": "",
+        "correl": "",
+        "expiry": "",
+        "broker": "527d346c6388bc6d",
+        "x": 1110,
+        "y": 380,
+        "wires": []
+    },
+    {
+        "id": "527d346c6388bc6d",
+        "type": "mqtt-broker",
+        "name": "Local Mosquitto",
+        "broker": "127.0.0.1",
+        "port": 1883,
+        "clientid": "",
+        "autoConnect": true,
+        "usetls": false,
+        "protocolVersion": 4,
+        "keepalive": 60,
+        "cleansession": true,
+        "autoUnsubscribe": true,
+        "birthTopic": "",
+        "birthQos": "0",
+        "birthRetain": "false",
+        "birthPayload": "",
+        "birthMsg": {},
+        "closeTopic": "",
+        "closeQos": "0",
+        "closeRetain": "false",
+        "closePayload": "",
+        "closeMsg": {},
+        "willTopic": "",
+        "willQos": "0",
+        "willRetain": "false",
+        "willPayload": "",
+        "willMsg": {},
+        "userProps": "",
+        "sessionExpiry": ""
+    },
+    {
+        "id": "e6d213227a68f810",
+        "type": "ui-group",
+        "name": "Live Study Room",
+        "page": "f5978035da7ffb64",
+        "width": 6,
+        "height": 1,
+        "order": 2,
+        "showTitle": true,
+        "className": "",
+        "visible": "true",
+        "disabled": "false",
+        "groupType": "default",
+        "keepLoaded": false,
+        "tab": ""
+    },
+    {
+        "id": "adbb4be0eff74043",
+        "type": "ui-group",
+        "name": "Controls",
+        "page": "f5978035da7ffb64",
+        "width": 6,
+        "height": 1,
+        "order": 1,
+        "showTitle": true,
+        "className": "",
+        "visible": "true",
+        "disabled": "false",
+        "groupType": "default",
+        "keepLoaded": false,
+        "tab": ""
+    },
+    {
+        "id": "f5978035da7ffb64",
+        "type": "ui-page",
+        "name": "Overview",
+        "ui": "ce14603f5c5a343e",
+        "path": "/page1",
+        "icon": "home",
+        "layout": "grid",
+        "theme": "theme_cs2",
+        "breakpoints": [
+            {
+                "name": "Default",
+                "px": "0",
+                "cols": "3"
+            },
+            {
+                "name": "Tablet",
+                "px": "576",
+                "cols": "6"
+            },
+            {
+                "name": "Small Desktop",
+                "px": "768",
+                "cols": "9"
+            },
+            {
+                "name": "Desktop",
+                "px": "1024",
+                "cols": "12"
+            }
+        ],
+        "tabs": [],
+        "order": 1,
+        "className": "",
+        "visible": "true",
+        "disabled": "false"
+    },
+    {
+        "id": "ce14603f5c5a343e",
+        "type": "ui-base",
+        "name": "DeskMate",
+        "path": "/dashboard",
+        "appIcon": "",
+        "includeClientData": true,
+        "acceptsClientConfig": [
+            "ui-notification",
+            "ui-control"
+        ],
+        "showPathInSidebar": false,
+        "headerContent": "page",
+        "navigationStyle": "default",
+        "titleBarStyle": "default",
+        "showReconnectNotification": true,
+        "notificationDisplayTime": 1,
+        "showDisconnectNotification": true,
+        "allowInstall": true
+    },
+    {
+        "id": "theme_cs2",
+        "type": "ui-theme",
+        "name": "Pro Max Theme",
+        "colors": {
+            "surface": "#ffffff",
+            "primary": "#0284c7",
+            "bgPage": "#f1f5f9",
+            "groupBg": "#ffffff",
+            "groupOutline": "#cbd5e1"
+        },
+        "sizes": {
+            "density": "default",
+            "pagePadding": "16px",
+            "groupGap": "16px",
+            "groupBorderRadius": "8px",
+            "widgetGap": "12px"
+        }
+    },
+    {
+        "id": "74cc5ba37a6457fd",
+        "type": "global-config",
+        "env": [],
+        "modules": {
+            "@flowfuse/node-red-dashboard": "1.36.1"
+        }
+    }
+]

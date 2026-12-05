@@ -55,16 +55,16 @@
 
 // --- Wi-Fi Uplink (Root Only, 2.4 GHz; SSID juga dibaca Buddy utk scan ch) --
 #ifndef UNIFIED_WIFI_SSID
-#define UNIFIED_WIFI_SSID "SET_WIFI_SSID"
+#define UNIFIED_WIFI_SSID "Reyyy"
 #endif
 
 #ifndef UNIFIED_WIFI_PASS
-#define UNIFIED_WIFI_PASS "SET_WIFI_PASSWORD"
+#define UNIFIED_WIFI_PASS "bibipppp"
 #endif
 
 // --- MQTT Broker (Root Only, sinkron dengan Bagian D mosquitto.conf) --------
 #ifndef UNIFIED_MQTT_HOST
-#define UNIFIED_MQTT_HOST "SET_MQTT_HOST"
+#define UNIFIED_MQTT_HOST "192.168.0.103"
 #endif
 
 #ifndef UNIFIED_MQTT_PORT
@@ -76,7 +76,7 @@
 #endif
 
 #ifndef UNIFIED_MQTT_PASS
-#define UNIFIED_MQTT_PASS "SET_MQTT_PASSWORD"
+#define UNIFIED_MQTT_PASS "root14"
 #endif
 
 // --- MQTT Topics (Sesuai README.md & Bagian D flow-deskmate.json) -----------

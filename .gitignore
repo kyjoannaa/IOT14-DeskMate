@@ -13,7 +13,6 @@
 !.env.example
 !.env.*.example
 include/net_config.h
-include/unified_secrets.h
 **/secrets.h
 **/credentials.h
 **/*_secrets.*

@@ -94,6 +94,30 @@
 #define UNIFIED_TOPIC_ROOT_STATUS "deskmate/system/root/status"
 #endif
 
+// --- Pomodoro (Bagian A) ----------------------------------------------------
+// Durasi fase dalam detik. Build debug (env *_debug) menimpa nilai ini lewat
+// build_flags: fokus 30 s, istirahat pendek 5 s, istirahat panjang 10 s.
+#ifndef UNIFIED_FOCUS_SEC
+#define UNIFIED_FOCUS_SEC (25 * 60)
+#endif
+
+#ifndef UNIFIED_SHORT_BREAK_SEC
+#define UNIFIED_SHORT_BREAK_SEC (5 * 60)
+#endif
+
+#ifndef UNIFIED_LONG_BREAK_SEC
+#define UNIFIED_LONG_BREAK_SEC (15 * 60)
+#endif
+
+#ifndef UNIFIED_SESSIONS_PER_LONG
+#define UNIFIED_SESSIONS_PER_LONG 4
+#endif
+
+// Jeda otomatis setelah tidak hadir selama ini (detik)
+#ifndef UNIFIED_ABSENT_TIMEOUT_S
+#define UNIFIED_ABSENT_TIMEOUT_S 60
+#endif
+
 // --- Timing & Buffers (Sesuai README.md) ------------------------------------
 #ifndef UNIFIED_HEARTBEAT_MS
 #define UNIFIED_HEARTBEAT_MS 5000

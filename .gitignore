@@ -1,0 +1,36 @@
+# PlatformIO build output
+.pio/
+
+# VS Code files generated for this machine
+.vscode/c_cpp_properties.json
+.vscode/launch.json
+.vscode/settings.json
+.vscode/.browse/
+
+# Local credentials and environment files
+.env
+.env.*
+!.env.example
+!.env.*.example
+include/net_config.h
+include/unified_secrets.h
+**/secrets.h
+**/credentials.h
+**/*_secrets.*
+!**/*_secrets.example.*
+**/*_credentials.*
+
+# Local test output, scripts, and logs
+coverage/
+test-results/
+*.log
+*.mjs
+*.js
+BUG_CORRECTION.md
+BOM.md
+
+# Local development and operating system files
+.venv/
+__pycache__/
+.DS_Store
+Thumbs.db

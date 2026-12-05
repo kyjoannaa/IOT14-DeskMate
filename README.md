@@ -1,5 +1,5 @@
 # Deskmate
-_**Deskmate**_ adalah teman belajar berbasis ESP32 dan FreeRTOS yang membantu mahasiswa dan pelajar menjaga fokus dengan teknik Pomodoro. Perangkat mendeteksi keberadaan pengguna di meja belajar menggunakan sensor LD2410C. Saat pengguna beranjak dari meja, sesi fokus dijeda otomatis. Timer Pomodoro (25 menit belajar, 5 menit istirahat, dan 15 menit istirahat panjang setelah 4 sesi) ditampilkan di layar OLED bersama jumlah Deskmate lain yang online dalam satu room belajar. Setiap Deskmate memiliki nama yang tersimpan permanen. Beberapa Deskmate dapat bergabung dalam satu room melalui mesh tanpa router. Data belajar dikirim lewat MQTT ke Node-RED untuk analitik dan ditampilkan di dashboard. Saat pengguna tidak terdeteksi selama 5 menit, perangkat masuk mode hemat daya (OLED dimatikan, CPU diturunkan ke 80 MHz, dan sampling sensor tiap 2 detik) agar daya hemat tanpa memutus mesh.
+_**Deskmate**_ adalah teman belajar berbasis ESP32 dan FreeRTOS yang membantu mahasiswa dan pelajar menjaga fokus dengan teknik Pomodoro. Perangkat mendeteksi keberadaan pengguna di meja belajar menggunakan sensor LD2410C. Saat pengguna beranjak dari meja, sesi fokus dijeda otomatis. Timer Pomodoro (25 menit belajar, 5 menit istirahat, dan 15 menit istirahat panjang setelah 4 sesi) ditampilkan di layar OLED bersama jumlah Deskmate lain yang online dalam satu room belajar. Setiap Deskmate memiliki nama yang tersimpan permanen. Beberapa Deskmate dapat bergabung dalam satu room melalui mesh tanpa router. Data belajar dikirim lewat MQTT ke Node-RED untuk analitik dan ditampilkan di dashboard. Saat pengguna tidak terdeteksi selama 5 menit, perangkat masuk mode hemat daya (OLED dimatikan, CPU diturunkan ke 80 MHz, dan sampling sensor tiap 1 detik) agar daya hemat tanpa memutus mesh.
 ## Modul yang diimplementasikan
 - Multiprocessing (dual-core)
 - Task management
@@ -21,7 +21,7 @@ _**Deskmate**_ adalah teman belajar berbasis ESP32 dan FreeRTOS yang membantu ma
 - Mesh tanpa router. Hanya root (headless gateway) yang terhubung ke hotspot atau router untuk MQTT.
 - Event belajar dikirim ke MQTT dan ditampilkan di dashboard Node-RED.
 - Kendali jarak jauh dari dashboard: mulai, jeda, lanjut, reset, dan ganti room.
-- Mode hemat daya saat pengguna tidak hadir selama 5 menit (CPU 80 MHz, OLED mati, sampling sensor tiap 2 detik tanpa memutus mesh).
+- Mode hemat daya saat pengguna tidak hadir selama 5 menit (CPU 80 MHz, OLED mati, sampling sensor tiap 1 detik tanpa memutus mesh).
 ## Arsitektur
 ### Sumber kontrol
 Tombol fisik dan perintah dari dashboard masuk ke queue yang sama, yaitu `qCmd`. Dengan begitu `pomodoroTask` tetap menjadi satu-satunya pemilik state.
@@ -125,7 +125,7 @@ Node-RED membaca event dan status, menyimpan data, menampilkan grafik, dan menye
 - ESP32 DevKit V1 (ESP32-WROOM-32)
 - Sensor LD2410C
 - OLED 0,96″ 128×64 I2C (SSD1306) — atau OLED 0,91″ 128×32 I2C (SSD1306) menggunakan build flag `-DOLED_128X32` (`env:buddy_128x32`)
-- Buzzer aktif 5 V
+- Modul buzzer aktif 3-pin low-level trigger (VCC ke 3V3, I/O ke `GPIO 18`, aktif LOW). Opsional: unit tanpa buzzer memakai env `*_nobuzzer` (`-DNO_BUZZER`), notifikasi tetap tampil di OLED.
 - Empat tombol (`INPUT_PULLUP` internal ke GND):
     - **Tombol 1 (`GPIO 25`):** mulai, jeda, atau lanjut. Tekan singkat.
     - **Tombol 2 (`GPIO 26`):** reset. Tekan lama 2 detik.
@@ -140,14 +140,15 @@ Node-RED membaca event dan status, menyimpan data, menampilkan grafik, dan menye
 |Mesh|Ya|Ya, dengan `setRoot(true)`|
 |Wi-Fi ke hotspot atau router|Tidak|Ya|
 |Client MQTT dan `mqttTask`|Tidak|Ya|
-Kode firmware sama untuk kedua peran. Build dengan `pio run -e buddy` untuk Deskmate (OLED 128×64), `pio run -e buddy_128x32` untuk Deskmate dengan OLED 0,91″ 128×32 (`-DOLED_128X32`), atau `pio run -e root` untuk root headless (menggunakan flag `NODE_ROOT` / `ROLE_ROOT`).
+Kode firmware sama untuk kedua peran. Build dengan `pio run -e buddy` untuk Deskmate (OLED 128×64), `pio run -e buddy_128x32` untuk Deskmate dengan OLED 0,91″ 128×32 (`-DOLED_128X32`), atau `pio run -e root` untuk root headless (menggunakan flag `NODE_ROOT` / `ROLE_ROOT`). Untuk unit tanpa buzzer: `pio run -e buddy_nobuzzer` (128×64) atau `pio run -e buddy_128x32_nobuzzer` (128×32).
 ## Manajemen daya
 - **Mode aktif:** Wi-Fi (root) dan mesh aktif. LD2410C rata-rata mengonsumsi sekitar 80 mA.
-- **Mode tidak hadir:** setelah 5 menit tanpa kehadiran dan aktivitas, sampling sensor turun menjadi setiap 2 detik, panel OLED dimatikan (`setPowerSave`), dan frekuensi CPU diturunkan dari 240 MHz ke 80 MHz (tanpa light sleep agar radio Wi-Fi / painlessMesh tetap terhubung).
+- **Mode tidak hadir:** setelah 5 menit tanpa kehadiran dan aktivitas, sampling sensor turun menjadi setiap 1 detik, panel OLED dimatikan (`setPowerSave`), dan frekuensi CPU diturunkan dari 240 MHz ke 80 MHz (tanpa light sleep agar radio Wi-Fi / painlessMesh tetap terhubung).
 ## Penggunaan Penyimpanan
 - **Non Volatile Storage:** nama Deskmate dan room terakhir.
 - **RAM:** antrean event saat MQTT terputus. Isinya hilang saat reboot.
 ## Catatan
+- Folder `firmware/` adalah arsip versi awal Bagian A dan tidak dipakai lagi (lihat `firmware/ARCHIVED.md`). Build dan flash selalu dari `platformio.ini` di root.
 - Semua Deskmate memakai satu password mesh.
 - Sensor bisa salah mendeteksi, misalnya karena kipas atau tirai yang bergerak. Solusinya dengan membatasi area deteksi.
 - Timestamp diberikan oleh Node-RED karena tidak ada RTC.

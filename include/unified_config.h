@@ -116,9 +116,10 @@
 #endif
 
 // --- Sensor, Buzzer & Power Management (Bagian B) ---------------------------
-// Ganti ke LOW jika memakai modul buzzer 3-pin aktif-LOW.
+// Modul buzzer 3-pin low-level trigger (PNP), VCC modul WAJIB ke 3V3 (bukan 5V).
+// Ganti ke HIGH jika memakai buzzer mentah + transistor NPN.
 #ifndef UNIFIED_BUZZER_ON_LEVEL
-#define UNIFIED_BUZZER_ON_LEVEL HIGH
+#define UNIFIED_BUZZER_ON_LEVEL LOW
 #endif
 
 #ifndef UNIFIED_PRESENCE_MAX_CM
@@ -133,7 +134,7 @@
 #define UNIFIED_PRESENCE_OFF_MS 3000
 #endif
 
-// 5 menit tidak hadir -> mode hemat daya (CPU 80 MHz, OLED off, polling 2s)
+// 5 menit tidak hadir -> mode hemat daya (CPU 80 MHz, OLED off, polling 1s)
 #ifndef UNIFIED_POWER_IDLE_MS
 #define UNIFIED_POWER_IDLE_MS (5UL * 60UL * 1000UL)
 #endif

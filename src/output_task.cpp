@@ -58,7 +58,9 @@ namespace
                 const UiChange c = gTracker.update(v);
                 if (c.beep != Beep::None)
                 {
+#if HAS_BUZZER
                     gBeep.start(c.beep, now);
+#endif
                     showToast(c.beep == Beep::FocusDone ? UiToast::FocusDone : UiToast::BreakDone,
                               now);
                 }
@@ -82,7 +84,9 @@ namespace
             }
 
             const uint32_t now = millis();
+#if HAS_BUZZER
             digitalWrite(PIN_BUZZER, gBeep.update(now) ? BUZZER_ON_LEVEL : !BUZZER_ON_LEVEL);
+#endif
 
             if (gModel.toast != UiToast::None && static_cast<int32_t>(now - gToastUntil) >= 0)
             {
@@ -118,8 +122,10 @@ bool outputStart(const OutputPorts &ports)
     if (ports.qUi == nullptr)
         return false;
     gPorts = ports;
+#if HAS_BUZZER
     pinMode(PIN_BUZZER, OUTPUT);
     digitalWrite(PIN_BUZZER, !BUZZER_ON_LEVEL);
+#endif
     if (!displayBegin())
         return false;
     return xTaskCreatePinnedToCore(outputLoop, "output", 4096, nullptr, 3, nullptr, 1) == pdPASS;

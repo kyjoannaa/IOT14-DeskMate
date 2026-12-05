@@ -2,7 +2,7 @@
 // Debounce kehadiran berbasis waktu. Pembacaan mentah harus berubah dan
 // bertahan selama onMs (jadi hadir) atau offMs (jadi pergi) sebelum
 // status stabil ikut berubah. Karena berbasis waktu, hasilnya sama saja
-// walau periode sampling berubah dari 500 ms ke 2 detik.
+// walau periode sampling berubah dari 500 ms ke 1 detik.
 
 #include <stdint.h>
 

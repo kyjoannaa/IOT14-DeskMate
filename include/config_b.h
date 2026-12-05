@@ -37,12 +37,22 @@
 #endif
 #endif
 
+// Unit tanpa buzzer: build dengan -DNO_BUZZER (env *_nobuzzer).
+// Pin buzzer tidak disentuh sama sekali; notifikasi sesi selesai tetap muncul sebagai toast di OLED.
+#ifndef HAS_BUZZER
+#ifdef NO_BUZZER
+#define HAS_BUZZER 0
+#else
+#define HAS_BUZZER 1
+#endif
+#endif
+
 // ---------- LD2410C ----------
 #ifndef LD2410_BAUD
 #define LD2410_BAUD 256000 // baud bawaan
 #endif
 // Buffer RX UART. Sensor mengirim sekitar 10 frame/detik x 23 byte.
-// Saat mode hemat kita baru membaca tiap 2 detik, jadi butuh > 460 byte.
+// Saat mode hemat kita membaca tiap 1 detik, jadi butuh > 230-460 byte (aman di 1024).
 #ifndef LD2410_RX_BUF
 #define LD2410_RX_BUF 1024
 #endif
@@ -77,7 +87,7 @@
 #define SENSOR_PERIOD_MS 500
 #endif
 #ifndef SENSOR_PERIOD_LOW_MS
-#define SENSOR_PERIOD_LOW_MS 2000
+#define SENSOR_PERIOD_LOW_MS 1000
 #endif
 
 // ---------- Mode hemat daya ----------

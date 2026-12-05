@@ -27,13 +27,13 @@
 #define PIN_I2C_SCL 22
 #endif
 
-// Level pin saat buzzer bunyi. HIGH untuk rangkaian transistor NPN.
-// Banyak modul buzzer 3 pin justru aktif LOW, ganti UNIFIED_BUZZER_ON_LEVEL ke LOW kalau begitu.
+// Level pin saat buzzer bunyi. LOW untuk modul buzzer 3-pin low-level trigger (dipakai saat ini),
+// HIGH untuk buzzer mentah + transistor NPN. Atur lewat UNIFIED_BUZZER_ON_LEVEL.
 #ifndef BUZZER_ON_LEVEL
 #ifdef UNIFIED_BUZZER_ON_LEVEL
 #define BUZZER_ON_LEVEL UNIFIED_BUZZER_ON_LEVEL
 #else
-#define BUZZER_ON_LEVEL HIGH
+#define BUZZER_ON_LEVEL LOW
 #endif
 #endif
 
@@ -124,22 +124,22 @@
 #endif
 #endif
 #ifndef UI_FOCUS_SEC
-#ifdef FOCUS_MIN
-#define UI_FOCUS_SEC (FOCUS_MIN * 60)
+#ifdef FOCUS_SEC
+#define UI_FOCUS_SEC FOCUS_SEC
 #else
 #define UI_FOCUS_SEC (25 * 60)
 #endif
 #endif
 #ifndef UI_SHORT_SEC
-#ifdef SHORT_BREAK_MIN
-#define UI_SHORT_SEC (SHORT_BREAK_MIN * 60)
+#ifdef SHORT_BREAK_SEC
+#define UI_SHORT_SEC SHORT_BREAK_SEC
 #else
 #define UI_SHORT_SEC (5 * 60)
 #endif
 #endif
 #ifndef UI_LONG_SEC
-#ifdef LONG_BREAK_MIN
-#define UI_LONG_SEC (LONG_BREAK_MIN * 60)
+#ifdef LONG_BREAK_SEC
+#define UI_LONG_SEC LONG_BREAK_SEC
 #else
 #define UI_LONG_SEC (15 * 60)
 #endif

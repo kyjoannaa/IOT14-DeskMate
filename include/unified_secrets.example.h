@@ -2,7 +2,7 @@
 
 // Salin file ini menjadi `include/unified_secrets.h` (di-ignore oleh Git)
 // lalu isi nilai aktual satu kali. Nilai ini otomatis dipakai oleh:
-//   - Bagian A (`firmware/include/config.h`: MESH_PREFIX, MESH_PASSWORD, MQTT_*, dll.)
+//   - Bagian A (`include/config.h`: MESH_PREFIX, MESH_PASSWORD, MQTT_*, dll.)
 //   - Bagian C (`include/net_config*.h`: NetCfg::kMeshPrefix, kMeshPassword, kMqtt*, dll.)
 
 #define UNIFIED_MESH_PREFIX   "DeskmateMesh"

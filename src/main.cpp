@@ -37,6 +37,13 @@ namespace
                 Serial.printf("[NVS] Nama disimpan: %s. Tekan reset.\n", n.c_str());
             }
         }
+        else if (line == "pins")
+        {
+            // Diagnostik tombol: 1 = lepas (pull-up), 0 = ditekan / terhubung ke GND
+            const uint8_t pins[] = {PIN_BTN_1, PIN_BTN_2, PIN_BTN_3, PIN_BTN_4};
+            for (uint8_t i = 0; i < 4; i++)
+                Serial.printf("[pins] Tombol %u GPIO %u = %d\n", i + 1, pins[i], digitalRead(pins[i]));
+        }
         else if (line.startsWith("room "))
         {
             String r = line.substring(5);

@@ -66,6 +66,8 @@ namespace
             vTaskDelay(pdMS_TO_TICKS(10));
         }
         vTaskDelay(pdMS_TO_TICKS(kDebounceMs));
+        Serial.printf("[btn] Tombol %u (GPIO %u) %s\n", idx + 1, kPins[idx],
+                      longFired ? "tekan lama" : "tekan singkat");
         if (!longFired)
             onShortPress(idx);
     }

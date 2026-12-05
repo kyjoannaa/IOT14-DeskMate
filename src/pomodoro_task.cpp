@@ -23,9 +23,9 @@ namespace
     FsmConfig makeConfig()
     {
         FsmConfig c;
-        c.focusSec = FOCUS_MIN * 60;
-        c.shortBreakSec = SHORT_BREAK_MIN * 60;
-        c.longBreakSec = LONG_BREAK_MIN * 60;
+        c.focusSec = FOCUS_SEC;
+        c.shortBreakSec = SHORT_BREAK_SEC;
+        c.longBreakSec = LONG_BREAK_SEC;
         c.sessionsPerLong = SESSIONS_PER_LONG;
         c.rooms = kRooms;
         c.roomCount = kRoomCount;

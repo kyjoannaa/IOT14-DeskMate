@@ -69,11 +69,37 @@
 #endif
 
 // pomodoro
-#define FOCUS_MIN 25
-#define SHORT_BREAK_MIN 5
-#define LONG_BREAK_MIN 15
+// Durasi fase dalam detik (build debug *_debug menimpa UNIFIED_*_SEC)
+#ifdef UNIFIED_FOCUS_SEC
+#define FOCUS_SEC UNIFIED_FOCUS_SEC
+#else
+#define FOCUS_SEC (25 * 60)
+#endif
+
+#ifdef UNIFIED_SHORT_BREAK_SEC
+#define SHORT_BREAK_SEC UNIFIED_SHORT_BREAK_SEC
+#else
+#define SHORT_BREAK_SEC (5 * 60)
+#endif
+
+#ifdef UNIFIED_LONG_BREAK_SEC
+#define LONG_BREAK_SEC UNIFIED_LONG_BREAK_SEC
+#else
+#define LONG_BREAK_SEC (15 * 60)
+#endif
+
+#ifdef UNIFIED_SESSIONS_PER_LONG
+#define SESSIONS_PER_LONG UNIFIED_SESSIONS_PER_LONG
+#else
 #define SESSIONS_PER_LONG 4
+#endif
+
+#ifdef UNIFIED_ABSENT_TIMEOUT_S
+#define ABSENT_TIMEOUT_S UNIFIED_ABSENT_TIMEOUT_S
+#else
 #define ABSENT_TIMEOUT_S 60 // pause otomatis 60s
+#endif
+
 #ifdef UNIFIED_HEARTBEAT_MS
 #define HEARTBEAT_MS UNIFIED_HEARTBEAT_MS
 #else

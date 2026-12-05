@@ -33,6 +33,7 @@ namespace NetCfg{
     inline constexpr const char* kMqttPass = UNIFIED_MQTT_PASS;
 
     inline constexpr const char* kTopicCmdSub = UNIFIED_TOPIC_CMD_SUB;
+    inline constexpr const char* kTopicRootStatus = UNIFIED_TOPIC_ROOT_STATUS;
 
     inline constexpr uint32_t kSweepIntervalMs = UNIFIED_SWEEP_INTERVAL_MS;
     inline constexpr uint32_t kPeerTimeoutMs = UNIFIED_PEER_TIMEOUT_MS;

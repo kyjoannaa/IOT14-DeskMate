@@ -1,68 +1,129 @@
 #include <Arduino.h>
-#include <string.h>
+#include "unified_config.h"
 #include "events.h"
 #include "net_module.h"
 
-static QueueHandle_t gQNetOut = nullptr;
-static QueueHandle_t gQCmdIn  = nullptr;
+#ifndef ROLE_ROOT
+#include "config.h"
+#include "nvs_store.h"
+#include "queues.h"
+#include "button_task.h"
+#include "pomodoro_task.h"
+#include "sensor_task.h"
+#include "output_task.h"
+#endif
 
-//BUAT TESTING LOKAL REINATHAN
-//Dummy generator heartbeat tiap 5 detik + monitor command masuk (pengganti sementara Bagian A)
-static void dummyHarnessTask(void*){
-    uint16_t fakeRem = 1500;
-    RemoteCmdEvent cmd{};
+namespace
+{
+#ifndef ROLE_ROOT
+    // Konfigurasi identitas NVS lewat Serial Monitor:
+    //   name <maks 6 karakter>
+    //   room <nama room>
+    void handleSerial()
+    {
+        if (!Serial.available())
+            return;
+        String line = Serial.readStringUntil('\n');
+        line.trim();
 
-    for (;;){
-        while (xQueueReceive(gQCmdIn, &cmd, 0)){
-            Serial.printf("[TEST-A] Received RemoteCmd: %u (arg=%u)\n",
-                          static_cast<unsigned>(cmd.cmd),
-                          static_cast<unsigned>(cmd.argSec));
+        if (line.startsWith("name "))
+        {
+            String n = line.substring(5);
+            n.trim();
+            n = n.substring(0, 6);
+            if (n.length() > 0)
+            {
+                nvsSaveName(n.c_str());
+                Serial.printf("[NVS] Nama disimpan: %s. Tekan reset.\n", n.c_str());
+            }
         }
-        NetOutEvent ev{};
-        ev.type    = NetEventType::Heartbeat;
-        ev.state   = PomodoroState::Work;
-        ev.remSec  = fakeRem;
-        ev.present = true;
-        strncpy(ev.room, "roomA", sizeof(ev.room) - 1);
-        ev.room[sizeof(ev.room) - 1] = '\0';
-
-        xQueueSend(gQNetOut, &ev, 0);
-        fakeRem = (fakeRem >= 5) ? (fakeRem - 5) : 1500;
-
-        vTaskDelay(pdMS_TO_TICKS(5000));
+        else if (line.startsWith("room "))
+        {
+            String r = line.substring(5);
+            r.trim();
+            r = r.substring(0, kRoomLen - 1);
+            if (r.length() > 0)
+            {
+                nvsSaveRoom(r.c_str());
+                Serial.printf("[NVS] Room disimpan: %s. Tekan reset.\n", r.c_str());
+            }
+        }
     }
+#endif
 }
 
-void setup(){
+void setup()
+{
     Serial.begin(115200);
-    delay(500);
-    Serial.printf("\n=== Booting %s (Role: %s) ===\n",
-                  NODE_NAME,
-                  (kNodeRole == NodeRole::Root) ? "ROOT" : "BUDDY");
+    delay(300);
 
-    gQNetOut = xQueueCreate(8, sizeof(NetOutEvent));
-    gQCmdIn  = xQueueCreate(8, sizeof(RemoteCmdEvent));
-    if (!gQNetOut || !gQCmdIn) {
-        Serial.println("[FATAL] Queue allocation failed!");
-        while (true) delay(1000);
+#ifdef ROLE_ROOT
+    Serial.printf("\n=== Booting Deskmate %s (Role: ROOT - Headless Gateway) ===\n", NODE_NAME);
+
+    NetPorts netPorts{};
+    netPorts.displayName = NODE_NAME;
+    if (!netModuleStart(netPorts))
+    {
+        Serial.println("[FATAL] netModuleStart (ROOT) gagal!");
+        while (true)
+            delay(1000);
+    }
+#else
+    Serial.printf("\n=== Booting Deskmate %s (Role: BUDDY) ===\n", NODE_NAME);
+    nvsInit();
+
+    if (!createQueues())
+    {
+        Serial.println("[FATAL] GAGAL membuat queue");
+        while (true)
+            delay(1000);
     }
 
-    NetPorts ports{};
-    ports.qNetOut  = gQNetOut;
-    ports.qCmdIn   = gQCmdIn;
-    ports.qDisplay = nullptr; // Bagian B belum terpasang
+    // Bagian A: Pomodoro FSM, timer, dan 4 tombol fisik
+    if (!pomodoroInit() || !buttonStart() || !pomodoroStart())
+    {
+        Serial.println("[FATAL] GAGAL memulai task Bagian A");
+        while (true)
+            delay(1000);
+    }
+    Serial.printf("[BOOT] Identitas NVS: %s (room: %s)\n",
+                  pomodoroDisplayName(), pomodoroCurrentRoom());
 
-    if (!netModuleStart(ports)){
-        Serial.println("[FATAL] netModuleStart failed!");
-        while (true) delay(1000);
+    // Bagian B: OLED + Buzzer + Hemat Daya & Sensor LD2410C
+    OutputPorts outPorts{};
+    outPorts.qUi  = qUi;
+    outPorts.qNet = qNetStatus;
+    if (!outputStart(outPorts))
+    {
+        Serial.println("[WARN] outputStart gagal (cek kabel OLED I2C 21/22)");
+    }
+    if (!sensorStart(qSensor))
+    {
+        Serial.println("[WARN] sensorStart gagal (cek UART2 LD2410C 16/17)");
     }
 
-    if (xTaskCreatePinnedToCore(dummyHarnessTask, "dummyTask", 3072, nullptr, 1, nullptr, 1) != pdPASS) {
-        Serial.println("[FATAL] dummyHarnessTask creation failed!");
-        while (true) delay(1000);
+    // Bagian C: Mesh painlessMesh (meneruskan qNetOut -> Root, qCmd <- Root, qNetStatus -> OLED)
+    NetPorts netPorts{};
+    netPorts.qNetOut     = qNetOut;
+    netPorts.qCmdIn      = qCmd;
+    netPorts.qDisplay    = qNetStatus;
+    netPorts.displayName = pomodoroDisplayName();
+    netPorts.initialRoom = pomodoroCurrentRoom();
+    if (!netModuleStart(netPorts))
+    {
+        Serial.println("[FATAL] netModuleStart (BUDDY) gagal!");
+        while (true)
+            delay(1000);
     }
+#endif
 }
 
-void loop() {
-    vTaskDelete(nullptr);
+void loop()
+{
+#ifdef ROLE_ROOT
+    vTaskDelay(pdMS_TO_TICKS(1000));
+#else
+    handleSerial();
+    vTaskDelay(pdMS_TO_TICKS(100));
+#endif
 }

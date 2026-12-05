@@ -1,0 +1,662 @@
+[
+    {
+        "id": "2c0e723082a75e1c",
+        "type": "tab",
+        "label": "DeskMate",
+        "disabled": false,
+        "info": "Flow dashboard DeskMate (Node-RED Dashboard 2.0). Atur kredensial MQTT (nodered_client) pada node 'Local Mosquitto'. Notifikasi Telegram belum diaktifkan pada tahap ini.",
+        "env": []
+    },
+    {
+        "id": "199b26f854caef4a",
+        "type": "mqtt in",
+        "z": "2c0e723082a75e1c",
+        "name": "Deskmate MQTT In",
+        "topic": "deskmate/#",
+        "qos": "1",
+        "datatype": "auto-detect",
+        "broker": "527d346c6388bc6d",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 190,
+        "y": 280,
+        "wires": [
+            [
+                "9ae09cfd2cbf1d6c"
+            ]
+        ]
+    },
+    {
+        "id": "9ae09cfd2cbf1d6c",
+        "type": "function",
+        "z": "2c0e723082a75e1c",
+        "name": "Route Status & Events",
+        "func": "if (typeof msg.payload === \"string\") {\n    try {\n        msg.payload = JSON.parse(msg.payload);\n    } catch (e) {\n        return null;\n    }\n}\nif (!msg.payload || typeof msg.payload !== \"object\") return null;\n\nconst parts = msg.topic.split('/');\nmsg.timestamp = new Date().toLocaleTimeString('id-ID', { hour12: false });\n\nfunction fmtRem(sec) {\n    const n = Number(sec);\n    if (!Number.isFinite(n) || n < 0) return \"00:00\";\n    const m = Math.floor(n / 60);\n    const s = Math.floor(n % 60);\n    return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;\n}\n\nfunction buildTargetOptions(peersMap) {\n    const opts = [{ label: \"Semua (all)\", value: \"all\" }];\n    for (const p of Object.values(peersMap)) {\n        opts.push({ label: `${p.name} (${p.room})`, value: p.id });\n    }\n    return opts;\n}\n\n// 1. Root LWT offline cascade (mencegah status hantu Buddy saat Root mati)\nif (msg.topic === \"deskmate/system/root/status\") {\n    if (msg.payload.online === false) {\n        const peers = flow.get(\"peers\") || {};\n        for (const id in peers) {\n            peers[id].online = false;\n            peers[id].state = \"OFFLINE (ROOT LOST)\";\n            peers[id].updated = msg.timestamp;\n        }\n        flow.set(\"peers\", peers);\n        return [\n            null,\n            { payload: Object.values(peers) },\n            { options: buildTargetOptions(peers) }\n        ];\n    }\n    return null;\n}\n\nif (parts.length !== 4 || parts[0] !== \"deskmate\") return null;\nconst room = parts[1];\nconst nodeId = parts[2];\nconst channel = parts[3];\n\n// 2. Status updates -> Perbarui tabel peer & dropdown target\nif (channel === \"status\") {\n    const peers = flow.get(\"peers\") || {};\n    peers[nodeId] = {\n        id: nodeId,\n        room: room,\n        name: msg.payload.name || nodeId,\n        online: Boolean(msg.payload.online),\n        state: msg.payload.state || \"IDLE\",\n        remaining: fmtRem(msg.payload.remaining_sec),\n        present: msg.payload.present ? \"Hadir\" : \"Pergi\",\n        updated: msg.timestamp\n    };\n    flow.set(\"peers\", peers);\n\n    return [\n        null,\n        { payload: Object.values(peers) },\n        { options: buildTargetOptions(peers) }\n    ];\n}\n\n// 3. Events -> Teruskan ke analitik\nif (channel === \"event\") {\n    msg.room = room;\n    msg.nodeId = nodeId;\n    return [msg, null, null];\n}\n\nreturn null;",
+        "outputs": 3,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 450,
+        "y": 280,
+        "wires": [
+            [
+                "0ba60cc3a856065a"
+            ],
+            [
+                "686b162ba2cade98"
+            ],
+            [
+                "dd_target_node"
+            ]
+        ]
+    },
+    {
+        "id": "686b162ba2cade98",
+        "type": "ui-table",
+        "z": "2c0e723082a75e1c",
+        "group": "e6d213227a68f810",
+        "name": "Peer Status Table",
+        "label": "Status Deskmate",
+        "order": 1,
+        "width": 0,
+        "height": 0,
+        "maxrows": 0,
+        "passthru": false,
+        "autocols": true,
+        "showSearch": true,
+        "deselect": true,
+        "selectionType": "none",
+        "columns": [],
+        "mobileBreakpoint": "sm",
+        "mobileBreakpointType": "defaults",
+        "action": "replace",
+        "className": "",
+        "x": 770,
+        "y": 280,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "0ba60cc3a856065a",
+        "type": "function",
+        "z": "2c0e723082a75e1c",
+        "name": "Analytics & Event Log",
+        "func": "const evType = msg.payload.type;\nconst user = msg.payload.name || msg.nodeId;\n\n// Simpan riwayat event di flow context (maks 100 entri terbaru)\nconst log = flow.get(\"eventLog\") || [];\nlog.push({\n    ts: msg.timestamp,\n    room: msg.room,\n    id: msg.nodeId,\n    name: user,\n    type: evType,\n    state: msg.payload.state || \"\"\n});\nif (log.length > 100) log.shift();\nflow.set(\"eventLog\", log);\n\nif (evType !== \"pomodoro_done\") return null;\n\nconst stats = flow.get(\"stats\") || {};\nstats[user] = (stats[user] || 0) + 1;\nflow.set(\"stats\", stats);\n\nmsg.payload = Object.entries(stats).map(([name, count]) => ({ user: name, sessions: count }));\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 780,
+        "y": 200,
+        "wires": [
+            [
+                "2fafcd53428eba8b"
+            ]
+        ]
+    },
+    {
+        "id": "2fafcd53428eba8b",
+        "type": "ui-chart",
+        "z": "2c0e723082a75e1c",
+        "group": "e6d213227a68f810",
+        "name": "Pomodoro Sessions Chart",
+        "label": "Sesi Pomodoro Selesai",
+        "order": 2,
+        "chartType": "bar",
+        "category": "",
+        "categoryType": "none",
+        "xAxisLabel": "Deskmate",
+        "xAxisProperty": "user",
+        "xAxisPropertyType": "property",
+        "xAxisType": "category",
+        "xAxisFormat": "",
+        "xAxisFormatType": "auto",
+        "xmin": "",
+        "xmax": "",
+        "yAxisLabel": "Sesi",
+        "yAxisProperty": "sessions",
+        "yAxisPropertyType": "property",
+        "ymin": "0",
+        "ymax": "",
+        "bins": 10,
+        "action": "replace",
+        "stackSeries": false,
+        "pointShape": "circle",
+        "pointRadius": 4,
+        "showLegend": false,
+        "removeOlder": 1,
+        "removeOlderUnit": "3600",
+        "removeOlderPoints": "",
+        "colors": [
+            "#0095ff",
+            "#ff0000",
+            "#ff7f0e",
+            "#2ca02c",
+            "#a347e1",
+            "#d62728",
+            "#ff9896",
+            "#9467bd",
+            "#c5b0d5"
+        ],
+        "textColor": [
+            "#666666"
+        ],
+        "textColorDefault": true,
+        "gridColor": [
+            "#e5e5e5"
+        ],
+        "gridColorDefault": true,
+        "width": 6,
+        "height": 8,
+        "className": "",
+        "interpolation": "linear",
+        "x": 1050,
+        "y": 200,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "dd_target_node",
+        "type": "ui-dropdown",
+        "z": "2c0e723082a75e1c",
+        "group": "adbb4be0eff74043",
+        "name": "Target Deskmate",
+        "label": "Target Deskmate",
+        "tooltip": "Pilih Deskmate yang akan dikendalikan",
+        "order": 1,
+        "width": 0,
+        "height": 0,
+        "passthru": true,
+        "multiple": false,
+        "chips": false,
+        "clearable": false,
+        "options": [
+            {
+                "label": "Semua (all)",
+                "value": "all",
+                "type": "str"
+            }
+        ],
+        "payload": "",
+        "topic": "target",
+        "topicType": "str",
+        "className": "",
+        "typeIsComboBox": false,
+        "x": 450,
+        "y": 400,
+        "wires": [
+            [
+                "fn_save_target"
+            ]
+        ]
+    },
+    {
+        "id": "fn_save_target",
+        "type": "function",
+        "z": "2c0e723082a75e1c",
+        "name": "Save Selected Target",
+        "func": "flow.set(\"selectedTarget\", msg.payload || \"all\");\nreturn null;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 690,
+        "y": 400,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "012561e9fa9fd26b",
+        "type": "ui-button",
+        "z": "2c0e723082a75e1c",
+        "group": "adbb4be0eff74043",
+        "name": "Start",
+        "label": "Start",
+        "order": 2,
+        "width": 0,
+        "height": 0,
+        "emulateClick": false,
+        "tooltip": "",
+        "color": "",
+        "bgcolor": "",
+        "className": "",
+        "icon": "",
+        "iconPosition": "left",
+        "payload": "start",
+        "payloadType": "str",
+        "topic": "cmd",
+        "topicType": "str",
+        "buttonColor": "",
+        "textColor": "",
+        "iconColor": "",
+        "enableClick": true,
+        "enablePointerdown": false,
+        "pointerdownPayload": "",
+        "pointerdownPayloadType": "str",
+        "enablePointerup": false,
+        "pointerupPayload": "",
+        "pointerupPayloadType": "str",
+        "x": 450,
+        "y": 460,
+        "wires": [
+            [
+                "7464dddb180eb27b"
+            ]
+        ]
+    },
+    {
+        "id": "dbb19fdcef8e4612",
+        "type": "ui-button",
+        "z": "2c0e723082a75e1c",
+        "group": "adbb4be0eff74043",
+        "name": "Pause",
+        "label": "Pause",
+        "order": 3,
+        "width": 0,
+        "height": 0,
+        "emulateClick": false,
+        "tooltip": "",
+        "color": "",
+        "bgcolor": "",
+        "className": "",
+        "icon": "",
+        "iconPosition": "left",
+        "payload": "pause",
+        "payloadType": "str",
+        "topic": "cmd",
+        "topicType": "str",
+        "buttonColor": "",
+        "textColor": "",
+        "iconColor": "",
+        "enableClick": true,
+        "enablePointerdown": false,
+        "pointerdownPayload": "",
+        "pointerdownPayloadType": "str",
+        "enablePointerup": false,
+        "pointerupPayload": "",
+        "pointerupPayloadType": "str",
+        "x": 450,
+        "y": 500,
+        "wires": [
+            [
+                "7464dddb180eb27b"
+            ]
+        ]
+    },
+    {
+        "id": "6d48969c6e460a07",
+        "type": "ui-button",
+        "z": "2c0e723082a75e1c",
+        "group": "adbb4be0eff74043",
+        "name": "Resume",
+        "label": "Resume",
+        "order": 4,
+        "width": 0,
+        "height": 0,
+        "emulateClick": false,
+        "tooltip": "",
+        "color": "",
+        "bgcolor": "",
+        "className": "",
+        "icon": "",
+        "iconPosition": "left",
+        "payload": "resume",
+        "payloadType": "str",
+        "topic": "cmd",
+        "topicType": "str",
+        "buttonColor": "",
+        "textColor": "",
+        "iconColor": "",
+        "enableClick": true,
+        "enablePointerdown": false,
+        "pointerdownPayload": "",
+        "pointerdownPayloadType": "str",
+        "enablePointerup": false,
+        "pointerupPayload": "",
+        "pointerupPayloadType": "str",
+        "x": 460,
+        "y": 540,
+        "wires": [
+            [
+                "7464dddb180eb27b"
+            ]
+        ]
+    },
+    {
+        "id": "3f901ca4241a78a1",
+        "type": "ui-button",
+        "z": "2c0e723082a75e1c",
+        "group": "adbb4be0eff74043",
+        "name": "Reset",
+        "label": "Reset",
+        "order": 5,
+        "width": 0,
+        "height": 0,
+        "emulateClick": false,
+        "tooltip": "",
+        "color": "",
+        "bgcolor": "",
+        "className": "",
+        "icon": "",
+        "iconPosition": "left",
+        "payload": "reset",
+        "payloadType": "str",
+        "topic": "cmd",
+        "topicType": "str",
+        "buttonColor": "",
+        "textColor": "",
+        "iconColor": "",
+        "enableClick": true,
+        "enablePointerdown": false,
+        "pointerdownPayload": "",
+        "pointerdownPayloadType": "str",
+        "enablePointerup": false,
+        "pointerupPayload": "",
+        "pointerupPayloadType": "str",
+        "x": 450,
+        "y": 580,
+        "wires": [
+            [
+                "7464dddb180eb27b"
+            ]
+        ]
+    },
+    {
+        "id": "dd_room_node",
+        "type": "ui-dropdown",
+        "z": "2c0e723082a75e1c",
+        "group": "adbb4be0eff74043",
+        "name": "Pilih Room",
+        "label": "Pilih Room Tujuan",
+        "tooltip": "Room tujuan untuk perintah Ganti Room (sinkron dengan Tombol 3 & 4 fisik)",
+        "order": 6,
+        "width": 0,
+        "height": 0,
+        "passthru": true,
+        "multiple": false,
+        "chips": false,
+        "clearable": false,
+        "options": [
+            {
+                "label": "room-1",
+                "value": "room-1",
+                "type": "str"
+            },
+            {
+                "label": "room-2",
+                "value": "room-2",
+                "type": "str"
+            },
+            {
+                "label": "room-3",
+                "value": "room-3",
+                "type": "str"
+            }
+        ],
+        "payload": "",
+        "topic": "room",
+        "topicType": "str",
+        "className": "",
+        "typeIsComboBox": false,
+        "x": 450,
+        "y": 640,
+        "wires": [
+            [
+                "fn_save_room"
+            ]
+        ]
+    },
+    {
+        "id": "fn_save_room",
+        "type": "function",
+        "z": "2c0e723082a75e1c",
+        "name": "Save Selected Room",
+        "func": "flow.set(\"selectedRoom\", msg.payload || \"room-1\");\nreturn null;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 690,
+        "y": 640,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "btn_set_room",
+        "type": "ui-button",
+        "z": "2c0e723082a75e1c",
+        "group": "adbb4be0eff74043",
+        "name": "Ganti Room",
+        "label": "Set Room / Pindah Room",
+        "order": 7,
+        "width": 0,
+        "height": 0,
+        "emulateClick": false,
+        "tooltip": "Kirim perintah set_room ke Deskmate (hanya berlaku saat IDLE/PAUSED)",
+        "color": "",
+        "bgcolor": "",
+        "className": "",
+        "icon": "",
+        "iconPosition": "left",
+        "payload": "set_room",
+        "payloadType": "str",
+        "topic": "cmd",
+        "topicType": "str",
+        "buttonColor": "",
+        "textColor": "",
+        "iconColor": "",
+        "enableClick": true,
+        "enablePointerdown": false,
+        "pointerdownPayload": "",
+        "pointerdownPayloadType": "str",
+        "enablePointerup": false,
+        "pointerupPayload": "",
+        "pointerupPayloadType": "str",
+        "x": 470,
+        "y": 680,
+        "wires": [
+            [
+                "7464dddb180eb27b"
+            ]
+        ]
+    },
+    {
+        "id": "7464dddb180eb27b",
+        "type": "function",
+        "z": "2c0e723082a75e1c",
+        "name": "Build MQTT Command",
+        "func": "const cmd = String(msg.payload || \"\").trim();\nif (!cmd) return null;\n\nconst peers = flow.get(\"peers\") || {};\nconst selected = flow.get(\"selectedTarget\") || \"all\";\nlet target;\n\nif (selected === \"all\") {\n    target = { room: \"all\", id: \"all\" };\n} else if (peers[selected]) {\n    target = peers[selected];\n} else {\n    const list = Object.values(peers);\n    target = list[0] || { room: \"all\", id: \"all\" };\n}\n\nconst arg = (cmd === \"set_room\") ? (flow.get(\"selectedRoom\") || \"room-1\") : \"\";\n\nmsg.topic = `deskmate/${target.room}/${target.id}/cmd`;\nmsg.payload = { cmd: cmd, arg: arg };\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 760,
+        "y": 520,
+        "wires": [
+            [
+                "38c1383370b2724c"
+            ]
+        ]
+    },
+    {
+        "id": "38c1383370b2724c",
+        "type": "mqtt out",
+        "z": "2c0e723082a75e1c",
+        "name": "Deskmate MQTT Out",
+        "topic": "",
+        "qos": "1",
+        "retain": "false",
+        "respTopic": "",
+        "contentType": "",
+        "userProps": "",
+        "correl": "",
+        "expiry": "",
+        "broker": "527d346c6388bc6d",
+        "x": 1030,
+        "y": 520,
+        "wires": []
+    },
+    {
+        "id": "527d346c6388bc6d",
+        "type": "mqtt-broker",
+        "name": "Local Mosquitto",
+        "broker": "127.0.0.1",
+        "port": 1883,
+        "clientid": "nodered_deskmate",
+        "autoConnect": true,
+        "usetls": false,
+        "protocolVersion": 4,
+        "keepalive": 60,
+        "cleansession": true,
+        "autoUnsubscribe": true,
+        "birthTopic": "",
+        "birthQos": "0",
+        "birthRetain": "false",
+        "birthPayload": "",
+        "birthMsg": {},
+        "closeTopic": "",
+        "closeQos": "0",
+        "closeRetain": "false",
+        "closePayload": "",
+        "closeMsg": {},
+        "willTopic": "",
+        "willQos": "0",
+        "willRetain": "false",
+        "willPayload": "",
+        "willMsg": {},
+        "userProps": "",
+        "sessionExpiry": ""
+    },
+    {
+        "id": "e6d213227a68f810",
+        "type": "ui-group",
+        "name": "Live Study Room",
+        "page": "f5978035da7ffb64",
+        "width": 6,
+        "height": 1,
+        "order": 2,
+        "showTitle": true,
+        "className": "",
+        "visible": "true",
+        "disabled": "false",
+        "groupType": "default",
+        "keepLoaded": false,
+        "tab": ""
+    },
+    {
+        "id": "adbb4be0eff74043",
+        "type": "ui-group",
+        "name": "Controls",
+        "page": "f5978035da7ffb64",
+        "width": 6,
+        "height": 1,
+        "order": 1,
+        "showTitle": true,
+        "className": "",
+        "visible": "true",
+        "disabled": "false",
+        "groupType": "default",
+        "keepLoaded": false,
+        "tab": ""
+    },
+    {
+        "id": "f5978035da7ffb64",
+        "type": "ui-page",
+        "name": "Overview",
+        "ui": "ce14603f5c5a343e",
+        "path": "/page1",
+        "icon": "home",
+        "layout": "grid",
+        "theme": "theme_cs2",
+        "breakpoints": [
+            {
+                "name": "Default",
+                "px": "0",
+                "cols": "3"
+            },
+            {
+                "name": "Tablet",
+                "px": "576",
+                "cols": "6"
+            },
+            {
+                "name": "Small Desktop",
+                "px": "768",
+                "cols": "9"
+            },
+            {
+                "name": "Desktop",
+                "px": "1024",
+                "cols": "12"
+            }
+        ],
+        "tabs": [],
+        "order": 1,
+        "className": "",
+        "visible": "true",
+        "disabled": "false"
+    },
+    {
+        "id": "ce14603f5c5a343e",
+        "type": "ui-base",
+        "name": "DeskMate",
+        "path": "/dashboard",
+        "appIcon": "",
+        "includeClientData": true,
+        "acceptsClientConfig": [
+            "ui-notification",
+            "ui-control"
+        ],
+        "showPathInSidebar": false,
+        "headerContent": "page",
+        "navigationStyle": "default",
+        "titleBarStyle": "default",
+        "showReconnectNotification": true,
+        "notificationDisplayTime": 1,
+        "showDisconnectNotification": true,
+        "allowInstall": true
+    },
+    {
+        "id": "theme_cs2",
+        "type": "ui-theme",
+        "name": "Pro Max Theme",
+        "colors": {
+            "surface": "#ffffff",
+            "primary": "#0284c7",
+            "bgPage": "#f1f5f9",
+            "groupBg": "#ffffff",
+            "groupOutline": "#cbd5e1"
+        },
+        "sizes": {
+            "density": "default",
+            "pagePadding": "16px",
+            "groupGap": "16px",
+            "groupBorderRadius": "8px",
+            "widgetGap": "12px"
+        }
+    },
+    {
+        "id": "74cc5ba37a6457fd",
+        "type": "global-config",
+        "env": [],
+        "modules": {
+            "@flowfuse/node-red-dashboard": "1.36.1"
+        }
+    }
+]

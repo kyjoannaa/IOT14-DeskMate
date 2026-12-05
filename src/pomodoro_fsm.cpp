@@ -6,6 +6,7 @@ PomodoroFsm::PomodoroFsm(const FsmConfig &cfg) : cfg_(cfg) {}
 
 void PomodoroFsm::restoreRoom(const char *room)
 {
+    cancelRoomPreview();
     applyRoom(room);
 }
 
@@ -32,7 +33,11 @@ FsmResult PomodoroFsm::onCommand(CmdType cmd, const char *roomArg)
     case CmdType::SetRoom:
         return setRoomCmd(roomArg);
     case CmdType::RoomNext:
-        return nextRoom();
+        return stepRoomPreview(+1);
+    case CmdType::RoomPrev:
+        return stepRoomPreview(-1);
+    case CmdType::RoomConfirm:
+        return confirmRoomPreview();
     case CmdType::None:
         break;
     }
@@ -70,7 +75,7 @@ FsmResult PomodoroFsm::onPresence(bool present)
         break;
     case PomodoroState::PausedAbsent:
         if (present)
-            enterFocus(r, remSec_); 
+            enterFocus(r, remSec_);
         break;
     default:
         break;
@@ -122,6 +127,7 @@ FsmResult PomodoroFsm::resume()
 FsmResult PomodoroFsm::reset()
 {
     FsmResult r;
+    cancelRoomPreview();
     if (state_ == PomodoroState::Idle)
         return r;
     disarmAbsent(r);
@@ -137,25 +143,45 @@ FsmResult PomodoroFsm::setRoomCmd(const char *name)
     FsmResult r;
     if (!canChangeRoom())
         return r;
+    cancelRoomPreview();
     r.roomChanged = applyRoom(name);
     return r;
 }
 
-FsmResult PomodoroFsm::nextRoom()
+FsmResult PomodoroFsm::stepRoomPreview(int8_t delta)
 {
     FsmResult r;
     if (!canChangeRoom() || cfg_.roomCount == 0)
         return r;
+
+    const char *base = hasRoomPreview() ? previewRoom_ : room_;
     uint8_t idx = 0;
     for (uint8_t i = 0; i < cfg_.roomCount; i++)
     {
-        if (strcmp(cfg_.rooms[i], room_) == 0)
+        if (strcmp(cfg_.rooms[i], base) == 0)
         {
             idx = i;
             break;
         }
     }
-    r.roomChanged = applyRoom(cfg_.rooms[(idx + 1) % cfg_.roomCount]);
+
+    const int nextIdx = (static_cast<int>(idx) + static_cast<int>(cfg_.roomCount) + delta) %
+                        static_cast<int>(cfg_.roomCount);
+    memset(previewRoom_, 0, sizeof(previewRoom_));
+    strncpy(previewRoom_, cfg_.rooms[nextIdx], kRoomLen - 1);
+    return r;
+}
+
+FsmResult PomodoroFsm::confirmRoomPreview()
+{
+    FsmResult r;
+    if (!canChangeRoom() || !hasRoomPreview())
+        return r;
+
+    char target[kRoomLen] = {0};
+    strncpy(target, previewRoom_, kRoomLen - 1);
+    cancelRoomPreview();
+    r.roomChanged = applyRoom(target);
     return r;
 }
 
@@ -209,8 +235,14 @@ bool PomodoroFsm::applyRoom(const char *name)
     return true;
 }
 
+void PomodoroFsm::cancelRoomPreview()
+{
+    previewRoom_[0] = '\0';
+}
+
 void PomodoroFsm::enterFocus(FsmResult &r, uint16_t sec)
 {
+    cancelRoomPreview();
     state_ = PomodoroState::Focus;
     remSec_ = sec;
     r.stateChanged = true;

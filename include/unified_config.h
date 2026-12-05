@@ -3,9 +3,10 @@
 // ============================================================================
 // Deskmate Unified Configuration (Single Source of Truth - Non-Destructive)
 // ----------------------------------------------------------------------------
-// Semua bagian (Bagian A: config.h, Bagian C: net_config.h / net_config.example.h,
-// serta Bagian B & D) mengambil nilai key-value dari header ini TANPA mengubah
-// nama variabel/macro yang sudah ada di masing-masing modul.
+// Semua bagian (Bagian A: config.h, Bagian B: config_b.h,
+// Bagian C: net_config.h / net_config.example.h, serta Bagian D: Node-RED)
+// mengambil nilai key-value dari header ini TANPA mengubah nama variabel/macro
+// lokal di masing-masing modul.
 //
 // Untuk mengisi kredensial Wi-Fi / Mesh / MQTT secara lokal tanpa commit ke Git:
 //   salin `include/unified_secrets.example.h` -> `include/unified_secrets.h`
@@ -22,7 +23,7 @@
 #define NODE_ROOT 1
 #endif
 
-// --- Identity & Room --------------------------------------------------------
+// --- Identity & Room (Bagian A & C) -----------------------------------------
 #ifndef UNIFIED_DEVICE_NAME
 #define UNIFIED_DEVICE_NAME "finpro"
 #endif
@@ -35,7 +36,7 @@
 #define UNIFIED_ROOM_LIST {"room-1", "room-2", "room-3"}
 #endif
 
-// --- Mesh Configuration -----------------------------------------------------
+// --- Mesh Configuration (Bagian C) ------------------------------------------
 #ifndef UNIFIED_MESH_PREFIX
 #define UNIFIED_MESH_PREFIX "DeskmateMesh"
 #endif
@@ -52,7 +53,7 @@
 #define UNIFIED_MESH_CHANNEL 1
 #endif
 
-// --- Wi-Fi Uplink (Root Only, 2.4 GHz) --------------------------------------
+// --- Wi-Fi Uplink (Root Only, 2.4 GHz; SSID juga dibaca Buddy utk scan ch) --
 #ifndef UNIFIED_WIFI_SSID
 #define UNIFIED_WIFI_SSID "SET_WIFI_SSID"
 #endif
@@ -61,7 +62,7 @@
 #define UNIFIED_WIFI_PASS "SET_WIFI_PASSWORD"
 #endif
 
-// --- MQTT Broker (Root Only) ------------------------------------------------
+// --- MQTT Broker (Root Only, sinkron dengan Bagian D mosquitto.conf) --------
 #ifndef UNIFIED_MQTT_HOST
 #define UNIFIED_MQTT_HOST "SET_MQTT_HOST"
 #endif
@@ -71,29 +72,35 @@
 #endif
 
 #ifndef UNIFIED_MQTT_USER
-#define UNIFIED_MQTT_USER "SET_MQTT_USER"
+#define UNIFIED_MQTT_USER "deskmate_root"
 #endif
 
 #ifndef UNIFIED_MQTT_PASS
 #define UNIFIED_MQTT_PASS "SET_MQTT_PASSWORD"
 #endif
 
-// --- MQTT Topics ------------------------------------------------------------
+// --- MQTT Topics (Sesuai README.md & Bagian D flow-deskmate.json) -----------
 #ifndef UNIFIED_TOPIC_PREFIX
 #define UNIFIED_TOPIC_PREFIX "deskmate"
 #endif
 
+// Subscribe wildcard agar menangkap deskmate/<room>/<id>/cmd dari Node-RED
 #ifndef UNIFIED_TOPIC_CMD_SUB
-#define UNIFIED_TOPIC_CMD_SUB "deskmate/cmd"
+#define UNIFIED_TOPIC_CMD_SUB "deskmate/+/+/cmd"
 #endif
 
-// --- Timing & Buffers -------------------------------------------------------
+// Topik LWT & status hidup Root (memicu cascade offline di Node-RED Bagian D)
+#ifndef UNIFIED_TOPIC_ROOT_STATUS
+#define UNIFIED_TOPIC_ROOT_STATUS "deskmate/system/root/status"
+#endif
+
+// --- Timing & Buffers (Sesuai README.md) ------------------------------------
 #ifndef UNIFIED_HEARTBEAT_MS
 #define UNIFIED_HEARTBEAT_MS 5000
 #endif
 
 #ifndef UNIFIED_SWEEP_INTERVAL_MS
-#define UNIFIED_SWEEP_INTERVAL_MS 5000
+#define UNIFIED_SWEEP_INTERVAL_MS 1000
 #endif
 
 #ifndef UNIFIED_PEER_TIMEOUT_MS
@@ -106,4 +113,43 @@
 
 #ifndef UNIFIED_RING_BUFFER_CAP
 #define UNIFIED_RING_BUFFER_CAP 32
+#endif
+
+// --- Sensor, Buzzer & Power Management (Bagian B) ---------------------------
+// Ganti ke LOW jika memakai modul buzzer 3-pin aktif-LOW.
+#ifndef UNIFIED_BUZZER_ON_LEVEL
+#define UNIFIED_BUZZER_ON_LEVEL HIGH
+#endif
+
+#ifndef UNIFIED_PRESENCE_MAX_CM
+#define UNIFIED_PRESENCE_MAX_CM 120
+#endif
+
+#ifndef UNIFIED_PRESENCE_ON_MS
+#define UNIFIED_PRESENCE_ON_MS 1000
+#endif
+
+#ifndef UNIFIED_PRESENCE_OFF_MS
+#define UNIFIED_PRESENCE_OFF_MS 3000
+#endif
+
+// 5 menit tidak hadir -> mode hemat daya (CPU 80 MHz, OLED off, polling 2s)
+#ifndef UNIFIED_POWER_IDLE_MS
+#define UNIFIED_POWER_IDLE_MS (5UL * 60UL * 1000UL)
+#endif
+
+#ifndef UNIFIED_POWER_SCALE_CPU
+#ifdef ROLE_ROOT
+#define UNIFIED_POWER_SCALE_CPU 0
+#else
+#define UNIFIED_POWER_SCALE_CPU 1
+#endif
+#endif
+
+#ifndef UNIFIED_SENSOR_DEBUG
+#define UNIFIED_SENSOR_DEBUG 0
+#endif
+
+#ifndef UNIFIED_DEBUG_STACK
+#define UNIFIED_DEBUG_STACK 0
 #endif

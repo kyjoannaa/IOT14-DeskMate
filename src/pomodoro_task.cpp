@@ -40,7 +40,7 @@ namespace
     TimerHandle_t gAbsentTimer = nullptr;
     TimerHandle_t gHeartbeatTimer = nullptr;
 
-    // Callback timer
+    // Callback timer (never blocks)
     void sendTimerMsg(TimerMsg m) { xQueueSend(gTimerQ, &m, 0); }
     void tickCb(TimerHandle_t) { sendTimerMsg(TimerMsg::Tick); }
     void absentCb(TimerHandle_t) { sendTimerMsg(TimerMsg::AbsentTimeout); }
@@ -54,6 +54,7 @@ namespace
         d.present = gFsm.present();
         strncpy(d.name, gDisplayName, kNameLen - 1);
         strncpy(d.room, gFsm.room(), kRoomLen - 1);
+        strncpy(d.previewRoom, gFsm.previewRoom(), kRoomLen - 1);
         xQueueOverwrite(qUi, &d);
     }
 
@@ -124,6 +125,10 @@ namespace
 
     void pomodoroLoop(void *)
     {
+        // Kirim snapshot awal agar OLED langsung menampilkan status IDLE saat boot
+        publishUi();
+        publishNet(NetEventType::Heartbeat);
+
         for (;;)
         {
             QueueSetMemberHandle_t m = xQueueSelectFromSet(gSet, portMAX_DELAY);
@@ -147,7 +152,7 @@ namespace
             }
         }
     }
-} 
+}
 
 bool pomodoroInit()
 {
@@ -186,4 +191,14 @@ bool pomodoroStart()
 {
     return xTaskCreatePinnedToCore(pomodoroLoop, "pomodoro", 4096, nullptr, 5, nullptr, 1) ==
            pdPASS;
+}
+
+const char *pomodoroDisplayName()
+{
+    return gDisplayName;
+}
+
+const char *pomodoroCurrentRoom()
+{
+    return gFsm.room();
 }

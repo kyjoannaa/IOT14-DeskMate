@@ -116,14 +116,14 @@ void test_siklus_sesi_dan_istirahat_panjang(void)
     f.onPresence(true);
     f.onCommand(CmdType::Start);
 
-    FsmResult r = tickUntilChange(f); 
+    FsmResult r = tickUntilChange(f);
     TEST_ASSERT_TRUE(r.sessionDone);
     TEST_ASSERT_TRUE(f.state() == PomodoroState::ShortBreak);
 
-    tickUntilChange(f); 
+    tickUntilChange(f);
     TEST_ASSERT_TRUE(f.state() == PomodoroState::Focus);
 
-    r = tickUntilChange(f); 
+    r = tickUntilChange(f);
     TEST_ASSERT_TRUE(r.sessionDone);
     TEST_ASSERT_TRUE(f.state() == PomodoroState::LongBreak);
     TEST_ASSERT_EQUAL_UINT16(4, f.remSec());
@@ -167,15 +167,36 @@ void test_ganti_room_hanya_saat_idle_atau_jeda(void)
     TEST_ASSERT_EQUAL_STRING("room-2", f.room());
 }
 
-void test_room_berikutnya_berputar(void)
+void test_pratinjau_room_next_prev_dan_konfirmasi(void)
 {
     PomodoroFsm f(testConfig());
-    f.onCommand(CmdType::RoomNext);
-    TEST_ASSERT_EQUAL_STRING("room-2", f.room());
-    f.onCommand(CmdType::RoomNext);
-    TEST_ASSERT_EQUAL_STRING("room-3", f.room());
-    f.onCommand(CmdType::RoomNext);
+    // Tombol 3 (Next): pratinjau dulu, belum mengubah room aktif
+    FsmResult r = f.onCommand(CmdType::RoomNext);
+    TEST_ASSERT_FALSE(r.roomChanged);
+    TEST_ASSERT_TRUE(f.hasRoomPreview());
     TEST_ASSERT_EQUAL_STRING("room-1", f.room());
+    TEST_ASSERT_EQUAL_STRING("room-2", f.previewRoom());
+
+    // Tombol 3 lagi -> room-3
+    f.onCommand(CmdType::RoomNext);
+    TEST_ASSERT_EQUAL_STRING("room-3", f.previewRoom());
+
+    // Tombol 4 (Prev) -> kembali ke room-2
+    f.onCommand(CmdType::RoomPrev);
+    TEST_ASSERT_EQUAL_STRING("room-2", f.previewRoom());
+
+    // Tahan 2 detik -> konfirmasi
+    r = f.onCommand(CmdType::RoomConfirm);
+    TEST_ASSERT_TRUE(r.roomChanged);
+    TEST_ASSERT_FALSE(f.hasRoomPreview());
+    TEST_ASSERT_EQUAL_STRING("room-2", f.room());
+
+    // Tombol 4 dari room-2 -> pratinjau room-1, lalu mulai sesi -> pratinjau batal
+    f.onCommand(CmdType::RoomPrev);
+    TEST_ASSERT_EQUAL_STRING("room-1", f.previewRoom());
+    f.onCommand(CmdType::Start);
+    TEST_ASSERT_FALSE(f.hasRoomPreview());
+    TEST_ASSERT_EQUAL_STRING("room-2", f.room());
 }
 
 void test_restore_room_tidak_mengubah_state(void)
@@ -200,7 +221,7 @@ int main(int, char **)
     RUN_TEST(test_jeda_tidak_berlaku_saat_istirahat);
     RUN_TEST(test_reset_dari_mana_saja_kembali_idle);
     RUN_TEST(test_ganti_room_hanya_saat_idle_atau_jeda);
-    RUN_TEST(test_room_berikutnya_berputar);
+    RUN_TEST(test_pratinjau_room_next_prev_dan_konfirmasi);
     RUN_TEST(test_restore_room_tidak_mengubah_state);
     return UNITY_END();
 }

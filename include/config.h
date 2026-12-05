@@ -1,9 +1,7 @@
-// identity
+// identity & hardware pinmap (Bagian A)
 #pragma once
 
-#if __has_include("../../include/unified_config.h")
-#include "../../include/unified_config.h"
-#elif __has_include("unified_config.h")
+#if __has_include("unified_config.h")
 #include "unified_config.h"
 #endif
 
@@ -17,7 +15,7 @@
 #ifdef UNIFIED_DEFAULT_ROOM
 #define DEFAULT_ROOM UNIFIED_DEFAULT_ROOM
 #else
-#define DEFAULT_ROOM "room-1" // default room, max 7 char
+#define DEFAULT_ROOM "room-1" // default room
 #endif
 
 #ifdef UNIFIED_ROOM_LIST
@@ -49,7 +47,7 @@
 #ifdef UNIFIED_MQTT_HOST
 #define MQTT_HOST UNIFIED_MQTT_HOST
 #else
-#define MQTT_HOST "SET_MQTT_HOST" // need to be changed ke ip laptop
+#define MQTT_HOST "SET_MQTT_HOST" // ganti ke IP LAN laptop broker Mosquitto
 #endif
 
 #ifdef UNIFIED_MQTT_PORT
@@ -61,7 +59,7 @@
 #ifdef UNIFIED_MQTT_USER
 #define MQTT_USER UNIFIED_MQTT_USER
 #else
-#define MQTT_USER "SET_MQTT_USER"
+#define MQTT_USER "deskmate_root"
 #endif
 
 #ifdef UNIFIED_MQTT_PASS
@@ -82,10 +80,11 @@
 #define HEARTBEAT_MS 5000
 #endif
 
-// pinmap
-#define PIN_BTN_1 25 // u start, pause, cont
-#define PIN_BTN_2 26 // u reset
-#define PIN_BTN_3 27 // u pindah room
+// pinmap (ESP32 DevKit V1, semua tombol memakai INPUT_PULLUP internal)
+#define PIN_BTN_1 25 // tombol 1: start / pause / resume (tekan singkat)
+#define PIN_BTN_2 26 // tombol 2: reset (tekan lama 2 detik)
+#define PIN_BTN_3 27 // tombol 3: pilih/pratinjau room berikutnya (singkat: pratinjau, tahan 2s: konfirmasi)
+#define PIN_BTN_4 33 // tombol 4: set room / konfirmasi pindah room (tekan singkat saat pratinjau)
 #define PIN_LD2410_RX 16
 #define PIN_LD2410_TX 17
 #define PIN_BUZZER 18

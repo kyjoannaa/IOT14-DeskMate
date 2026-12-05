@@ -25,6 +25,7 @@ coverage/
 test-results/
 *.log
 BUG_CORRECTION.md
+BOM.md
 
 # Local development and operating system files
 .venv/

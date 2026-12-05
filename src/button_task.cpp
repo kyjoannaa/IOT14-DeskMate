@@ -6,8 +6,8 @@
 
 namespace
 {
-    constexpr uint8_t kNumButtons = 3;
-    const uint8_t kPins[kNumButtons] = {PIN_BTN_1, PIN_BTN_2, PIN_BTN_3};
+    constexpr uint8_t kNumButtons = 4;
+    const uint8_t kPins[kNumButtons] = {PIN_BTN_1, PIN_BTN_2, PIN_BTN_3, PIN_BTN_4};
     constexpr uint32_t kDebounceMs = 30;
     constexpr uint32_t kLongPressMs = 2000;
 
@@ -21,7 +21,7 @@ namespace
             portYIELD_FROM_ISR();
     }
 
-    bool pressed(uint8_t idx) { return digitalRead(kPins[idx]) == LOW; } // pull up
+    bool pressed(uint8_t idx) { return digitalRead(kPins[idx]) == LOW; } // INPUT_PULLUP
 
     void sendCmd(CmdType cmd)
     {
@@ -33,14 +33,19 @@ namespace
     void onShortPress(uint8_t idx)
     {
         if (idx == 0)
-            sendCmd(CmdType::Toggle);
-        if (idx == 2)
-            sendCmd(CmdType::RoomNext);
+            sendCmd(CmdType::Toggle);      // Tombol 1: mulai / jeda / lanjut
+        else if (idx == 2)
+            sendCmd(CmdType::RoomNext);    // Tombol 3: pratinjau room berikutnya
+        else if (idx == 3)
+            sendCmd(CmdType::RoomConfirm); // Tombol 4: set room / konfirmasi pindah room
     }
+
     void onLongPress(uint8_t idx)
     {
         if (idx == 1)
-            sendCmd(CmdType::Reset);
+            sendCmd(CmdType::Reset);       // Tombol 2 tahan 2 detik: reset
+        else if (idx == 2 || idx == 3)
+            sendCmd(CmdType::RoomConfirm); // Tombol 3/4 tahan 2 detik: konfirmasi pindah room
     }
 
     void serviceButton(uint8_t idx)

@@ -11,3 +11,9 @@ bool sensorStart(QueueHandle_t qSensor);
 
 // true jika frame LD2410C masih diterima. Dipakai tampilan untuk tanda error.
 bool sensorIsHealthy();
+
+// Diagnostik lewat Serial Monitor (dicetak oleh sensorTask sendiri, aman antar-task):
+//   sensorRequestDiag()     -> cetak satu baris status radar pada sampel berikutnya
+//   sensorSetStream(true)   -> cetak status radar di setiap sampel (500 ms)
+void sensorRequestDiag();
+void sensorSetStream(bool on);

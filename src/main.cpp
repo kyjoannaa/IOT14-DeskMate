@@ -19,6 +19,9 @@ namespace
     // Konfigurasi identitas NVS lewat Serial Monitor:
     //   name <maks 6 karakter>
     //   room <nama room>
+    //   pins            -> level GPIO tombol
+    //   radar           -> satu baris status LD2410C
+    //   radar on / off  -> status LD2410C terus-menerus (tiap 500 ms)
     void handleSerial()
     {
         if (!Serial.available())
@@ -43,6 +46,18 @@ namespace
             const uint8_t pins[] = {PIN_BTN_1, PIN_BTN_2, PIN_BTN_3, PIN_BTN_4};
             for (uint8_t i = 0; i < 4; i++)
                 Serial.printf("[pins] Tombol %u GPIO %u = %d\n", i + 1, pins[i], digitalRead(pins[i]));
+        }
+        else if (line == "radar")
+        {
+            sensorRequestDiag();
+        }
+        else if (line == "radar on")
+        {
+            sensorSetStream(true);
+        }
+        else if (line == "radar off")
+        {
+            sensorSetStream(false);
         }
         else if (line.startsWith("room "))
         {

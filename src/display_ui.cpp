@@ -21,14 +21,25 @@
 
 namespace
 {
-    // F = full buffer (1 KB RAM), digambar penuh lalu dikirim sekali.
+#ifdef OLED_128X32
+    // OLED 0,91" 128x32 I2C (SSD1306): full buffer 512 byte RAM.
+    U8G2_SSD1306_128X32_UNIVISION_F_HW_I2C u8g2(U8G2_R0, U8X8_PIN_NONE, PIN_I2C_SCL, PIN_I2C_SDA);
+    const uint8_t *const kFontText = u8g2_font_6x10_tf;
+    const uint8_t *const kFontSmall = u8g2_font_5x7_tf;
+    const uint8_t *const kFontTimer = u8g2_font_logisoso16_tn; // digit 16 px untuk tinggi 32 px
+    const uint8_t *const kFontLogo = u8g2_font_helvB10_tf;
+    constexpr int kW = 128;
+    constexpr int kProgressY = 29;
+    constexpr int kProgressH = 2;
+#else
+    // OLED 0,96" 128x64 I2C (SSD1306): full buffer 1 KB RAM.
     U8G2_SSD1306_128X64_NONAME_F_HW_I2C u8g2(U8G2_R0, U8X8_PIN_NONE, PIN_I2C_SCL, PIN_I2C_SDA);
 
     // ---------- Font ----------
     // Ganti di sini kalau mau mencoba font lain (daftar: github.com/olikraus/u8g2/wiki/fntlistall)
-    const uint8_t *const kFontText = u8g2_font_6x10_tf;   // header, label fase
-    const uint8_t *const kFontSmall = u8g2_font_5x7_tf;   // footer
-    const uint8_t *const kFontBold = u8g2_font_7x13B_tf;  // judul toast
+    const uint8_t *const kFontText = u8g2_font_6x10_tf;        // header, label fase
+    const uint8_t *const kFontSmall = u8g2_font_5x7_tf;        // footer
+    const uint8_t *const kFontBold = u8g2_font_7x13B_tf;       // judul toast
     const uint8_t *const kFontTimer = u8g2_font_logisoso28_tn; // timer, digit 28 px
     const uint8_t *const kFontLogo = u8g2_font_helvB10_tf;     // tulisan Deskmate
 
@@ -41,6 +52,7 @@ namespace
     constexpr int kProgressY = 54;
     constexpr int kProgressH = 2; // tebal garis progress
     constexpr int kFooterY = 57;
+#endif
 
     // ---------- Ikon ----------
     // Digambar dari "ASCII art": '#' = piksel menyala, karakter lain = mati.
@@ -219,12 +231,13 @@ namespace
     // ---------- Helper ----------
     int textWidth(const char *s) { return u8g2.getStrWidth(s); }
 
+    bool isBreak(UiPhase p) { return p == UiPhase::ShortBreak || p == UiPhase::LongBreak; }
+
+#ifndef OLED_128X32
     void drawCentered(int y, const char *text)
     {
         u8g2.drawStr((kW - textWidth(text)) / 2, y, text);
     }
-
-    bool isBreak(UiPhase p) { return p == UiPhase::ShortBreak || p == UiPhase::LongBreak; }
 
     const char *phaseLabel(UiPhase p)
     {
@@ -245,6 +258,7 @@ namespace
         }
         return "?";
     }
+#endif
 
     uint16_t phaseTotalSec(UiPhase p)
     {
@@ -268,6 +282,166 @@ namespace
 
     // ---------- Bagian layar utama ----------
 
+    // Titik sesi: penuh = sesi yang sedang/sudah berjalan dalam siklus ini.
+    void drawSessionDots(const ScreenModel &m, int rightX, int cy)
+    {
+        const int n = m.sessionsPerLong;
+        for (int i = 0; i < n; i++)
+        {
+            const int cx = rightX - (n - 1 - i) * 7 - 3;
+            if (i < m.session)
+                u8g2.drawDisc(cx, cy, 2);
+            else
+                u8g2.drawCircle(cx, cy, 2);
+        }
+    }
+
+    void drawProgress(const ScreenModel &m)
+    {
+        const uint16_t total = phaseTotalSec(m.self.phase);
+        if (total == 0)
+            return;
+        const uint16_t rem = m.self.remSec > total ? total : m.self.remSec;
+        const int filled = static_cast<int>(static_cast<uint32_t>(total - rem) * kW / total);
+        // Latar: titik setinggi garis tiap 4 px. Isi: kotak penuh.
+        for (int x = 0; x < kW; x += 4)
+            u8g2.drawVLine(x, kProgressY, kProgressH);
+        if (filled > 0)
+            u8g2.drawBox(0, kProgressY, filled, kProgressH);
+    }
+
+#ifdef OLED_128X32
+    const char *phaseShortLabel(UiPhase p)
+    {
+        switch (p)
+        {
+        case UiPhase::Idle:
+            return "IDLE";
+        case UiPhase::Focus:
+            return "FOCUS";
+        case UiPhase::ShortBreak:
+            return "S-BRK";
+        case UiPhase::LongBreak:
+            return "L-BRK";
+        case UiPhase::PausedManual:
+            return "PAUSE";
+        case UiPhase::PausedAbsent:
+            return "ABSENT";
+        }
+        return "?";
+    }
+
+    // Layout ringkas 128x32:
+    //   y  0-8   Fase (kiri) | titik sesi (tengah) | [room / preview] (kanan)
+    //   y 10-26  Timer 16px (kiri) | kehadiran / hint preview (kanan atas) & teman (kanan bawah)
+    //   y 29-30  Progress bar penuh
+    void drawMainCompact(const ScreenModel &m)
+    {
+        const UiPhase p = m.self.phase;
+        u8g2.setFont(kFontSmall);
+
+        // Baris atas kiri: fase (kotak terbalik saat istirahat)
+        const char *lbl = phaseShortLabel(p);
+        if (isBreak(p))
+        {
+            const int lw = textWidth(lbl) + 4;
+            u8g2.drawBox(0, 0, lw, 8);
+            u8g2.setDrawColor(0);
+            u8g2.drawStr(2, 1, lbl);
+            u8g2.setDrawColor(1);
+        }
+        else
+        {
+            u8g2.drawStr(0, 1, lbl);
+        }
+
+        // Baris atas kanan: badge room aktif atau pratinjau
+        const bool preview = m.self.previewRoom[0] != '\0';
+        const char *roomText = preview ? m.self.previewRoom : m.self.room;
+        const int rw = textWidth(roomText) + 4;
+        if (preview)
+        {
+            u8g2.drawRFrame(kW - rw, 0, rw, 8, 1);
+            u8g2.drawStr(kW - rw + 2, 1, roomText);
+        }
+        else
+        {
+            u8g2.drawRBox(kW - rw, 0, rw, 8, 1);
+            u8g2.setDrawColor(0);
+            u8g2.drawStr(kW - rw + 2, 1, roomText);
+            u8g2.setDrawColor(1);
+        }
+
+        // Titik sesi di tengah atas (jika tidak sedang IDLE dan ruang cukup)
+        if (p != UiPhase::Idle)
+        {
+            drawSessionDots(m, kW - rw - 5, 4);
+        }
+
+        // Timer besar 16 px di kiri tengah
+        char t[8];
+        formatTime(t, sizeof(t), p == UiPhase::Idle ? UI_FOCUS_SEC : m.self.remSec);
+        u8g2.setFont(kFontTimer);
+        u8g2.drawStr(0, 10, t);
+
+        // Kanan tengah: baris 1 (hint pratinjau atau status kehadiran)
+        u8g2.setFont(kFontSmall);
+        if (preview)
+        {
+            const char *hint = "[4] set room";
+            u8g2.drawStr(kW - textWidth(hint), 11, hint);
+        }
+        else if (!m.sensorOk)
+        {
+            const char *s = "sensor?";
+            const int sw = textWidth(s);
+            drawIcon(kW - sw - 9, 11, kIconWarn);
+            u8g2.drawStr(kW - sw, 11, s);
+        }
+        else
+        {
+            const char *s = m.self.present ? "hadir" : "pergi";
+            const int sw = textWidth(s);
+            drawIcon(kW - sw - 9, 11, m.self.present ? kIconPerson : kIconPersonOff);
+            u8g2.drawStr(kW - sw, 11, s);
+        }
+
+        // Kanan tengah: baris 2 (jumlah teman online / status mesh)
+        char net[12];
+        bool offline = false;
+        if (!m.hasNet)
+            snprintf(net, sizeof(net), "mesh..");
+        else if (!m.net.meshOk)
+        {
+            snprintf(net, sizeof(net), "offline");
+            offline = true;
+        }
+        else
+            snprintf(net, sizeof(net), "%u teman", m.net.onlinePeers);
+        const int nw = textWidth(net);
+        if (offline)
+        {
+            drawIcon(kW - kIconNoLink.w, 20, kIconNoLink);
+            u8g2.drawStr(kW - kIconNoLink.w - 2 - nw, 20, net);
+        }
+        else
+        {
+            u8g2.drawStr(kW - nw, 20, net);
+        }
+
+        drawProgress(m);
+    }
+
+    void drawToastScreen(const Icon &icon, const char *title, const char *line2)
+    {
+        u8g2.drawRFrame(0, 0, kW, 32, 4);
+        drawIcon(6, 8, icon);
+        u8g2.setFont(kFontText);
+        u8g2.drawStr(28, 4, title);
+        u8g2.setFont(kFontSmall);
+        u8g2.drawStr(28, 19, line2);
+    }
+#else
     void drawHeader(const ScreenModel &m)
     {
         u8g2.setFont(kFontText);
@@ -292,20 +466,6 @@ namespace
         }
 
         u8g2.drawHLine(0, kLineY, kW);
-    }
-
-    // Titik sesi: penuh = sesi yang sedang/sudah berjalan dalam siklus ini.
-    void drawSessionDots(const ScreenModel &m, int rightX, int cy)
-    {
-        const int n = m.sessionsPerLong;
-        for (int i = 0; i < n; i++)
-        {
-            const int cx = rightX - (n - 1 - i) * 7 - 3;
-            if (i < m.session)
-                u8g2.drawDisc(cx, cy, 2);
-            else
-                u8g2.drawCircle(cx, cy, 2);
-        }
     }
 
     void drawPhaseRow(const ScreenModel &m)
@@ -370,20 +530,6 @@ namespace
         u8g2.drawStr(x + 16 + 6, kTimerY, t);
     }
 
-    void drawProgress(const ScreenModel &m)
-    {
-        const uint16_t total = phaseTotalSec(m.self.phase);
-        if (total == 0)
-            return;
-        const uint16_t rem = m.self.remSec > total ? total : m.self.remSec;
-        const int filled = static_cast<int>(static_cast<uint32_t>(total - rem) * kW / total);
-        // Latar: titik setinggi garis tiap 4 px. Isi: kotak penuh.
-        for (int x = 0; x < kW; x += 4)
-            u8g2.drawVLine(x, kProgressY, kProgressH);
-        if (filled > 0)
-            u8g2.drawBox(0, kProgressY, filled, kProgressH);
-    }
-
     void drawFooter(const ScreenModel &m)
     {
         u8g2.setFont(kFontSmall);
@@ -435,6 +581,7 @@ namespace
         u8g2.setFont(kFontText);
         drawCentered(43, line2);
     }
+#endif
 
     void drawToast(const ScreenModel &m)
     {
@@ -470,6 +617,13 @@ bool displayBegin()
 
     // Layar pembuka: logo tomat + "Deskmate", sampai data pertama datang.
     u8g2.clearBuffer();
+#ifdef OLED_128X32
+    drawIcon(8, 8, kIconTomato);
+    u8g2.setFont(kFontLogo);
+    u8g2.drawStr(30, 4, "Deskmate");
+    u8g2.setFont(kFontSmall);
+    u8g2.drawStr(30, 21, "memulai...");
+#else
     u8g2.setFont(kFontLogo);
     const int tw = textWidth("Deskmate");
     const int x = (kW - (16 + 5 + tw)) / 2;
@@ -478,6 +632,7 @@ bool displayBegin()
     u8g2.setFont(kFontText);
     drawCentered(38, "teman belajar fokus");
     drawCentered(52, "memulai...");
+#endif
     u8g2.sendBuffer();
     return true;
 }
@@ -491,11 +646,15 @@ void displayDraw(const ScreenModel &m)
     }
     else
     {
+#ifdef OLED_128X32
+        drawMainCompact(m);
+#else
         drawHeader(m);
         drawPhaseRow(m);
         drawTimer(m);
         drawProgress(m);
         drawFooter(m);
+#endif
     }
     u8g2.sendBuffer();
 }

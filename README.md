@@ -124,7 +124,7 @@ Node-RED membaca event dan status, menyimpan data, menampilkan grafik, dan menye
 ## Komponen fisik per Deskmate
 - ESP32 DevKit V1 (ESP32-WROOM-32)
 - Sensor LD2410C
-- OLED 0,96″ 128×64 I2C (SSD1306)
+- OLED 0,96″ 128×64 I2C (SSD1306) — atau OLED 0,91″ 128×32 I2C (SSD1306) menggunakan build flag `-DOLED_128X32` (`env:buddy_128x32`)
 - Buzzer aktif 5 V
 - Empat tombol (`INPUT_PULLUP` internal ke GND):
     - **Tombol 1 (`GPIO 25`):** mulai, jeda, atau lanjut. Tekan singkat.
@@ -140,7 +140,7 @@ Node-RED membaca event dan status, menyimpan data, menampilkan grafik, dan menye
 |Mesh|Ya|Ya, dengan `setRoot(true)`|
 |Wi-Fi ke hotspot atau router|Tidak|Ya|
 |Client MQTT dan `mqttTask`|Tidak|Ya|
-Kode firmware sama untuk kedua peran. Build dengan `pio run -e buddy` untuk Deskmate, atau `pio run -e root` untuk root (menggunakan flag `NODE_ROOT` / `ROLE_ROOT`).
+Kode firmware sama untuk kedua peran. Build dengan `pio run -e buddy` untuk Deskmate (OLED 128×64), `pio run -e buddy_128x32` untuk Deskmate dengan OLED 0,91″ 128×32 (`-DOLED_128X32`), atau `pio run -e root` untuk root headless (menggunakan flag `NODE_ROOT` / `ROLE_ROOT`).
 ## Manajemen daya
 - **Mode aktif:** Wi-Fi (root) dan mesh aktif. LD2410C rata-rata mengonsumsi sekitar 80 mA.
 - **Mode tidak hadir:** setelah 5 menit tanpa kehadiran dan aktivitas, sampling sensor turun menjadi setiap 2 detik, panel OLED dimatikan (`setPowerSave`), dan frekuensi CPU diturunkan dari 240 MHz ke 80 MHz (tanpa light sleep agar radio Wi-Fi / painlessMesh tetap terhubung).

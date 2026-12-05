@@ -20,10 +20,12 @@ include/unified_secrets.h
 !**/*_secrets.example.*
 **/*_credentials.*
 
-# Local test output and logs
+# Local test output, scripts, and logs
 coverage/
 test-results/
 *.log
+*.mjs
+*.js
 BUG_CORRECTION.md
 BOM.md
 
